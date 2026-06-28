@@ -1,0 +1,9 @@
+node_modules/
+frontend-src/node_modules/
+.env
+frontend-src/dist/
+data/session_audit.txt
+iisnode/
+database/
+.DS_Store
+Thumbs.db

@@ -7,6 +7,7 @@ import Login from './pages/Login';
 import { io } from 'socket.io-client';
 
 const socket = io(window.location.origin);
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 const fontWeight700 = '700';
 
 export default function App() {
@@ -91,6 +92,28 @@ export default function App() {
     }
   }, [theme]);
 
+  // SAML SSO Token Listener & URL Cleansing
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('sso_token');
+      if (token) {
+        const decoded = atob(token);
+        const parsed = JSON.parse(decoded);
+        if (parsed && parsed.EmpID) {
+          setCurrentUser(parsed);
+          localStorage.setItem('currentUser', JSON.stringify(parsed));
+          setIsOperatorView(false);
+        }
+        // Completely strip the token from the browser address bar for security
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    } catch (err) {
+      console.error("SSO token parsing or URL cleansing failure:", err);
+    }
+  }, []);
+
   // Pre-populate ticket creation form states for non-admins natively
   useEffect(() => {
     setFormUnit('');
@@ -122,7 +145,7 @@ export default function App() {
     // Isolated Safe Data Fetching Sub-Ecosystem
     try {
       try {
-        const pRes = await fetch('http://localhost:5000/api/classifications/projects');
+        const pRes = await fetch(API_BASE_URL + '/classifications/projects');
         if (pRes.ok) {
           const data = await pRes.json();
           setGlobalProjects(Array.isArray(data) ? data : []);
@@ -130,7 +153,7 @@ export default function App() {
       } catch (e) { console.error("Projects sync error:", e); }
 
       try {
-        const cRes = await fetch('http://localhost:5000/api/classifications/classifications');
+        const cRes = await fetch(API_BASE_URL + '/classifications/classifications');
         if (cRes.ok) {
           const data = await cRes.json();
           setGlobalClassifications(Array.isArray(data) ? data : []);
@@ -138,7 +161,7 @@ export default function App() {
       } catch (e) { console.error("Classifications sync error:", e); }
 
       try {
-        const tRes = await fetch(`http://localhost:5000/api/tickets?role=${currentUser.Role}&userId=${currentUser.EmpID}`);
+        const tRes = await fetch(`${API_BASE_URL}/tickets?role=${currentUser.Role}&userId=${currentUser.EmpID}`);
         if (tRes.ok) {
           const data = await tRes.json();
           setGlobalTickets(Array.isArray(data) ? data : []);
@@ -146,7 +169,7 @@ export default function App() {
       } catch (e) { console.error("Tickets sync error:", e); }
 
       try {
-        const uLRes = await fetch('http://localhost:5000/api/infrastructure/units');
+        const uLRes = await fetch(API_BASE_URL + '/infrastructure/units');
         if (uLRes.ok) {
           const data = await uLRes.json();
           setGlobalUnits(Array.isArray(data) ? data : []);
@@ -154,7 +177,7 @@ export default function App() {
       } catch (e) { console.error("Units sync error:", e); }
 
       try {
-        const dLRes = await fetch('http://localhost:5000/api/infrastructure/departments');
+        const dLRes = await fetch(API_BASE_URL + '/infrastructure/departments');
         if (dLRes.ok) {
           const data = await dLRes.json();
           setGlobalDepartments(Array.isArray(data) ? data : []);
@@ -164,7 +187,7 @@ export default function App() {
       try {
         const isManager = currentUser?.Role?.trim().toLowerCase() === 'application support manager' || currentUser?.Role?.trim().toLowerCase() === 'team leader';
         if (isAdmin || isManager) {
-          const uRes = await fetch(`http://localhost:5000/api/users?role=${currentUser.Role}&userId=${currentUser.EmpID}`);
+          const uRes = await fetch(`${API_BASE_URL}/users?role=${currentUser.Role}&userId=${currentUser.EmpID}`);
           if (uRes.ok) {
             // 🚀 FIXED TYPO: Changed buggy .query() call to correct native browser response .json() execution parser
             const data = await uRes.json();
@@ -174,7 +197,7 @@ export default function App() {
       } catch (e) { console.error("Users list sync error:", e); }
 
       try {
-        const lRes = await fetch(`http://localhost:5000/api/system/logs?email=${currentUser.Email}&role=${currentUser.Role}`);
+        const lRes = await fetch(`${API_BASE_URL}/system/logs?email=${currentUser.Email}&role=${currentUser.Role}`);
         if (lRes.ok) {
           const data = await lRes.json();
           setEmailTelemetryLogs(Array.isArray(data) ? data : []);
@@ -221,7 +244,7 @@ export default function App() {
     setLoginError(null);
     setLoginSubmitting(true);
     try {
-      const res = await fetch('http://localhost:5000/api/auth/login', {
+      const res = await fetch(API_BASE_URL + '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ EmpID: loginEmpID, Password: loginPassword })
@@ -244,7 +267,7 @@ export default function App() {
   const handleLogout = async () => {
     if (currentUser?.EmpID) {
       try {
-        await fetch('http://localhost:5000/api/auth/logout', {
+        await fetch(API_BASE_URL + '/auth/logout', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ EmpID: currentUser.EmpID })
@@ -265,7 +288,7 @@ export default function App() {
     const cat = formCategory === 'Not Mentioned' ? customCategory.trim() : formCategory;
     const sub = formSubCategory === 'Not Mentioned' ? customSubCategory.trim() : formSubCategory;
     try {
-      const response = await fetch('http://localhost:5000/api/tickets', {
+      const response = await fetch(API_BASE_URL + '/tickets', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ RaisedByID: currentUser.EmpID || currentUser.Email, ProjectID: parseInt(formTool), IssueCategory: cat, IssueSubCategory: sub, Severity: formSeverity, Description: formDescription.trim(), TicketType: formType })
       });
@@ -284,7 +307,7 @@ export default function App() {
 
   const handleAddUnit = async (unitName) => {
     try {
-      const res = await fetch('http://localhost:5000/api/infrastructure/units', {
+      const res = await fetch(API_BASE_URL + '/infrastructure/units', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ UnitName: unitName })
@@ -301,7 +324,7 @@ export default function App() {
 
   const handleAddDepartment = async (deptName) => {
     try {
-      const res = await fetch('http://localhost:5000/api/infrastructure/departments', {
+      const res = await fetch(API_BASE_URL + '/infrastructure/departments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ DepartmentName: deptName })
@@ -326,7 +349,7 @@ export default function App() {
       if (action === 'close') {
         body.ResolutionRemarks = remarks || '';
       }
-      await fetch(`http://localhost:5000/api/tickets/${ticketId}`, {
+      await fetch(`${API_BASE_URL}/tickets/${ticketId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       });
@@ -335,7 +358,7 @@ export default function App() {
 
   const handleAppTransitions = async (ticketId, engId) => {
     try {
-      await fetch(`http://localhost:5000/api/tickets/${ticketId}`, {
+      await fetch(`${API_BASE_URL}/tickets/${ticketId}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ AssignedToID: engId, OperatorID: currentUser.EmpID })
       });
@@ -345,7 +368,7 @@ export default function App() {
   const handleDeactivateUser = async (empId) => {
     if (!window.confirm(`Are you sure you want to toggle the status of profile: ${empId}?`)) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/users/toggle`, {
+      const res = await fetch(`${API_BASE_URL}/users/toggle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ EmpID: empId })
@@ -362,13 +385,17 @@ export default function App() {
 
   const engineersList = (globalUsersList || []).filter((u) => u.Role?.trim().toLowerCase() === 'team member' || u.Role?.trim().toLowerCase() === 'support engineer');
 
-  if (!currentUser) {
+if (!currentUser) {
     return (
       <Login
         loginEmpID={loginEmpID} setLoginEmpID={setLoginEmpID}
         loginPassword={loginPassword} setLoginPassword={setLoginPassword}
         loginError={loginError} loginSubmitting={loginSubmitting}
-        handleLogin={handleLoginSubmit} handleLoginSSO={() => alert("SSO redirect engine initialized.")}
+        handleLogin={handleLoginSubmit} 
+        handleLoginSSO={() => {
+          console.log("SSO redirect engine initialized.");
+          window.location.href = `${API_BASE_URL}/auth/saml/login`;
+        }}
       />
     );
   }

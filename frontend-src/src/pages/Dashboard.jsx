@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { Ticket, User, Plus, Save, Edit, FileText, Clock, Info, X, Settings, Search, AlertTriangle, Shield, CheckCircle, Database, Trash2, Download, Upload, ChevronDown } from 'lucide-react';
 
 const fontWeight700 = '700';
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const getNormalizedTicketType = (type) => {
   if (!type) return 'Service Request';
@@ -954,7 +955,7 @@ export default function Dashboard({
   // Cache syncer
   const syncAllCacheLayers = async () => {
     try {
-      const pRes = await fetch('http://localhost:5000/api/classifications/projects');
+      const pRes = await fetch(API_BASE_URL + '/classifications/projects');
       if (pRes.ok) {
         const apps = await pRes.json();
         setApplicationsList(apps || []);
@@ -962,19 +963,19 @@ export default function Dashboard({
           setSelectedAppForClassifications(apps[0]);
         }
       }
-      const sRes = await fetch('http://localhost:5000/api/users/project-staff');
+      const sRes = await fetch(API_BASE_URL + '/users/project-staff');
       if (sRes.ok) setStaffAssignments(await sRes.json() || []);
     } catch (e) { console.error(e); }
   };
 
   const fetchUnitsAndDepartments = async () => {
     try {
-      const uRes = await fetch('http://localhost:5000/api/infrastructure/units');
+      const uRes = await fetch(API_BASE_URL + '/infrastructure/units');
       if (uRes.ok) {
         const data = await uRes.json();
         setLocalUnits(data || []);
       }
-      const dRes = await fetch('http://localhost:5000/api/infrastructure/departments');
+      const dRes = await fetch(API_BASE_URL + '/infrastructure/departments');
       if (dRes.ok) {
         const data = await dRes.json();
         setLocalDepartments(data || []);
@@ -1011,7 +1012,7 @@ export default function Dashboard({
   const fetchDbAuditLogs = async () => {
     if (currentUser?.Role?.trim().toLowerCase() === 'admin' || currentUser?.Role?.trim().toLowerCase() === 'administrator') {
       try {
-        const res = await fetch(`http://localhost:5000/api/audit-logs?role=${currentUser.Role}`);
+        const res = await fetch(`${API_BASE_URL}/audit-logs?role=${currentUser.Role}`);
         if (res.ok) {
           const logs = await res.json();
           setDbAuditLogs(logs || []);
@@ -1055,7 +1056,7 @@ export default function Dashboard({
   useEffect(() => {
     if (!currentUser?.EmpID) return;
     const delayDebounceFn = setTimeout(() => {
-      fetch(`http://localhost:5000/api/tickets?role=${currentUser.Role}&userId=${currentUser.EmpID}&searchQuery=${encodeURIComponent(searchQuery)}`)
+      fetch(`${API_BASE_URL}/tickets?role=${currentUser.Role}&userId=${currentUser.EmpID}&searchQuery=${encodeURIComponent(searchQuery)}`)
         .then(res => res.json())
         .then(data => {
           if (Array.isArray(data)) {
@@ -1100,7 +1101,7 @@ export default function Dashboard({
     const cat = ticketFormCategory === 'Not Mentioned' ? ticketCustomCategory.trim() : ticketFormCategory;
     const sub = ticketFormSubCategory === 'Not Mentioned' ? ticketCustomSubCategory.trim() : ticketFormSubCategory;
     try {
-      const response = await fetch('http://localhost:5000/api/tickets', {
+      const response = await fetch(API_BASE_URL + '/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1139,7 +1140,7 @@ export default function Dashboard({
     e.preventDefault();
     try {
       if (assetModalType === 'AppProfile') {
-        const response = await fetch('http://localhost:5000/api/classifications/projects', {
+        const response = await fetch(API_BASE_URL + '/classifications/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1173,7 +1174,7 @@ export default function Dashboard({
           triggerTimedUIMessage('error', 'Ticket Type selection is mandatory.');
           return;
         }
-        const response = await fetch('http://localhost:5000/api/classifications/projects/append-classifications', {
+        const response = await fetch(API_BASE_URL + '/classifications/projects/append-classifications', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1212,7 +1213,7 @@ export default function Dashboard({
     const actionText = isActive === 0 ? 'activate' : 'deactivate';
     if (!window.confirm(`Are you sure you want to ${actionText} this application profile?`)) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/classifications/projects/toggle`, {
+      const res = await fetch(`${API_BASE_URL}/classifications/projects/toggle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ProjectID: projectId })
@@ -1234,7 +1235,7 @@ export default function Dashboard({
   const handleSoftDeleteClassification = async (classificationId) => {
     if (!window.confirm("Are you sure you want to soft-delete this classification mapping route?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/classifications/${classificationId}`, {
+      const res = await fetch(`${API_BASE_URL}/classifications/${classificationId}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -1256,7 +1257,7 @@ export default function Dashboard({
     formData.append('file', file);
 
     try {
-      const res = await fetch('http://localhost:5000/api/classifications/bulk-import', {
+      const res = await fetch(API_BASE_URL + '/classifications/bulk-import', {
         method: 'POST',
         body: formData
       });
@@ -1303,7 +1304,7 @@ export default function Dashboard({
   const handleUpdateApp = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch(`http://localhost:5000/api/classifications/projects/${editingApp.ProjectID}`, {
+      const response = await fetch(`${API_BASE_URL}/classifications/projects/${editingApp.ProjectID}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -1335,7 +1336,7 @@ export default function Dashboard({
   const handleUpdateClassification = async (e) => {
     e.preventDefault();
     try {
-      const response = await fetch(`http://localhost:5000/api/classifications/${editingClass.ClassificationID}`, {
+      const response = await fetch(`${API_BASE_URL}/classifications/${editingClass.ClassificationID}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json'
@@ -1379,7 +1380,7 @@ export default function Dashboard({
   const handleUpdateUser = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:5000/api/users/assign-teams', {
+      const res = await fetch(API_BASE_URL + '/users/assign-teams', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1412,7 +1413,7 @@ export default function Dashboard({
 
   const fetchEligees = async (ticketId) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/tickets/${ticketId}/eligible-assignees`);
+      const res = await fetch(`${API_BASE_URL}/tickets/${ticketId}/eligible-assignees`);
       if (res.ok) {
         const data = await res.json();
         setEligibleAssignees(prev => ({ ...prev, [ticketId]: data || [] }));
@@ -1451,7 +1452,7 @@ export default function Dashboard({
       const selectedDeptObj = (departments || []).find(d => d.DepartmentName === deptVal);
       const deptIdArr = selectedDeptObj ? [selectedDeptObj.DepartmentID] : [];
 
-      const response = await fetch('http://localhost:5000/api/users', {
+      const response = await fetch(API_BASE_URL + '/users', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           EmpID: empIdVal,
@@ -1488,7 +1489,7 @@ export default function Dashboard({
       const editedEmail = editedUser.Email;
       const editedRole = String(editedUser.Role || 'user').trim().toLowerCase();
 
-      const res = await fetch('http://localhost:5000/api/users/assign-teams', {
+      const res = await fetch(API_BASE_URL + '/users/assign-teams', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           EmpID: empId,
@@ -2921,7 +2922,7 @@ export default function Dashboard({
                                     const actionText = u.IsActive === 0 ? 'activate' : 'deactivate';
                                     if (!window.confirm(`Are you sure you want to ${actionText} the unit: ${u.UnitName}?`)) return;
                                     try {
-                                      const res = await fetch('http://localhost:5000/api/infrastructure/units/toggle', {
+                                      const res = await fetch(API_BASE_URL + '/infrastructure/units/toggle', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
                                         body: JSON.stringify({ UnitID: u.UnitID })
@@ -3056,7 +3057,7 @@ export default function Dashboard({
                                     const actionText = d.IsActive === 0 ? 'activate' : 'deactivate';
                                     if (!window.confirm(`Are you sure you want to ${actionText} the department: ${d.DepartmentName}?`)) return;
                                     try {
-                                      const res = await fetch('http://localhost:5000/api/infrastructure/departments/toggle', {
+                                      const res = await fetch(API_BASE_URL + '/infrastructure/departments/toggle', {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
                                         body: JSON.stringify({ DepartmentID: d.DepartmentID })
@@ -3301,7 +3302,7 @@ export default function Dashboard({
 
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                       <a
-                        href="http://localhost:5000/api/classifications/download-template"
+                        href={`${API_BASE_URL}/classifications/download-template`}
                         download
                         className="btn btn-secondary"
                         style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--text-primary)', border: '1px solid var(--border-color)', padding: '0.45rem 0.8rem', fontSize: '0.8125rem', background: 'var(--bg-surface)' }}

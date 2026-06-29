@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 
 router.post('/login', async (req, res) => {
+    if (process.env.SAML_ENABLED === 'true') {
+        return res.redirect('/api/auth/saml/login');
+    }
     const { getDbConnection, sql, writeDbAudit, writeSessionAudit } = req.app.get('helpers');
     const { EmpID, Password } = req.body;
     if (!EmpID || !Password) {
@@ -49,5 +52,7 @@ router.post('/logout', async (req, res) => {
     }
     res.json({ message: "Logged out successfully" });
 });
+
+router.use('/saml', require('./saml'));
 
 module.exports = router;

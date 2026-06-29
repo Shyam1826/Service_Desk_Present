@@ -9,16 +9,25 @@ const http = require('http');
 const { Server } = require('socket.io');
 const multer = require('multer');
 const xlsx = require('xlsx');
+const passport = require('passport');
 
 const app = express();
+const port = process.env.PORT || 5000;
+
+// 🔍 Check if we are executing within an IIS Named Pipe infrastructure matrix
+const isNamedPipe = typeof port === 'string' && port.startsWith('\\\\.\\pipe\\');
+
 const server = http.createServer(app);
+
+// Configure Socket.io safely for both Local Port routing and IIS Named Pipe boundaries
 const io = new Server(server, {
     cors: {
         origin: "*",
         methods: ["GET", "POST", "PUT"]
-    }
+    },
+    // Enforces fallback polling compatibility when static numbers are unavailable in iisnode
+    transports: isNamedPipe ? ['polling'] : ['websocket', 'polling']
 });
-const PORT = process.env.PORT || 5000;
 
 io.on('connection', (socket) => {
     socket.on('disconnect', () => {
@@ -27,6 +36,7 @@ io.on('connection', (socket) => {
 
 app.use(cors());
 app.use(express.json());
+app.use(passport.initialize());
 
 const clientBuildPath = path.join(__dirname, 'client-build');
 app.use(express.static(clientBuildPath));
@@ -331,8 +341,6 @@ app.use(async (req, res, next) => {
     }
 });
 
-// Telemetry logs endpoint has been modularized into api/infrastructure/index.js
-
 // 📦 Define and Register Helpers Context Object for Sub-Routers (Express Context Injection)
 const helpers = {
     sql,
@@ -366,8 +374,6 @@ app.use('/api/infrastructure', require('./api/infrastructure/index'));
 app.use('/api', require('./api/classifications/index'));
 app.use('/api/classifications', require('./api/classifications/index')); 
 
-// Audit logs route has been modularized into api/infrastructure/index.js
-
 const slaWorkerInterval = setInterval(async () => {
     try {
         const conn = await getDbConnection();
@@ -397,7 +403,14 @@ const slaWorkerInterval = setInterval(async () => {
 
 app.get('*', (req, res) => res.sendFile(path.join(clientBuildPath, 'index.html')));
 
-server.listen(PORT, () => console.log(`Unified Service Desk Engine running on port ${PORT}`));
+// 🚀 Start core HTTP server instance by passing the raw port variable directly
+server.listen(port, () => {
+    if (isNamedPipe) {
+        console.log(`Server executing on IIS Named Pipe: ${port}`);
+    } else {
+        console.log(`Server executing on port ${port}`);
+    }
+});
 
 const cleanPortHook = async () => {
     console.log("\nReleasing system port sockets cleanly...");
@@ -417,7 +430,7 @@ const cleanPortHook = async () => {
         }
         if (typeof server !== 'undefined' && server) {
             server.close(() => {
-                console.log("Port 5000 unmapped cleanly.");
+                console.log("Port unmapped cleanly.");
                 process.exit(0);
             });
         } else {

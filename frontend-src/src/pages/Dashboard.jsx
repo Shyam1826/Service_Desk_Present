@@ -4107,7 +4107,7 @@ export default function Dashboard({
                 <textarea
                   value={resolutionRemarks}
                   onChange={(e) => setResolutionRemarks(e.target.value)}
-                  placeholder="Provide unique runtime tracking symptom labels or action summaries..."
+                  placeholder="Provide action summaries..."
                   required
                   style={{ width: '100%', height: '100px', padding: '0.5rem', boxSizing: 'border-box', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px', resize: 'vertical' }}
                 />

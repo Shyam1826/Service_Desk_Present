@@ -4,7 +4,6 @@ const cors = require('cors');
 const sql = require('mssql');
 const fs = require('fs');
 const path = require('path');
-const msal = require('@azure/msal-node');
 const http = require('http');
 const { Server } = require('socket.io');
 const multer = require('multer');
@@ -259,14 +258,6 @@ async function getTicketsDefaults(connOrTx) {
     }
 }
 
-const msalConfig = {
-    auth: {
-        clientId: process.env.MSAL_CLIENT_ID || "00000000-0000-0000-0000-000000000000",
-        authority: `https://login.microsoftonline.com/${process.env.MSAL_TENANT_ID || "common"}`
-    }
-};
-const pca = new msal.PublicClientApplication(msalConfig);
-
 const dbConfig = {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
@@ -352,7 +343,6 @@ const helpers = {
     logSystemEvent,
     sendMockEmail,
     capitalizeWords,
-    pca,
     getDefaultOperator,
     getTicketClassificationsDefaults,
     getTicketsDefaults,

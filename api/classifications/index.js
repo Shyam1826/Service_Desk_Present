@@ -120,9 +120,8 @@ router.get('/classifications', async (req, res) => {
     try {
         const conn = await getDbConnection();
         const result = await conn.request().query(`
-            SELECT ClassificationID, ProjectID, Category, SubCategory, SLA_Basic_Mins, SLA_Moderate_Mins, SLA_Severe_Mins, TicketType
+            SELECT ClassificationID, ProjectID, Category, SubCategory, SLA_Basic_Mins, SLA_Moderate_Mins, SLA_Severe_Mins, TicketType, IsActive
             FROM TicketClassifications
-            WHERE IsActive = 1
         `);
         res.json(result.recordset);
     } catch (err) { res.status(500).json({ error: err.message }); }
@@ -210,11 +209,11 @@ router.delete('/:id', async (req, res) => {
         const conn = await getDbConnection();
         await conn.request()
             .input('ClassificationID', sql.Int, parseInt(req.params.id))
-            .query("UPDATE TicketClassifications SET IsActive = 0 WHERE ClassificationID = @ClassificationID");
+            .query("UPDATE TicketClassifications SET IsActive = CASE WHEN ISNULL(IsActive, 1) = 1 THEN 0 ELSE 1 END WHERE ClassificationID = @ClassificationID");
         const defaultOp = await getDefaultOperator(conn);
         io.emit('classification_created');
-        await writeDbAudit(defaultOp, 'CLASSIFICATION_DEACTIVATION', `Soft-deactivated classification metric ID: ${req.params.id}`);
-        res.json({ message: "Classification mapping soft-deactivated successfully." });
+        await writeDbAudit(defaultOp, 'CLASSIFICATION_DEACTIVATION', `Toggled active status of classification ID: ${req.params.id}`);
+        res.json({ message: "Classification mapping status toggled successfully." });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

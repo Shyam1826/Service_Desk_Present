@@ -74,6 +74,7 @@ export default function App() {
   const [filterSeverity, setFilterSeverity] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [filterBreach, setFilterBreach] = useState('All');
+  const [filterTicketType, setFilterTicketType] = useState('All');
 
   const isAdmin = currentUser?.Role?.trim().toLowerCase() === 'admin' || currentUser?.Role?.trim().toLowerCase() === 'administrator';
 
@@ -342,9 +343,9 @@ export default function App() {
   const handleTicketTransition = async (ticketId, action, remarks) => {
     try {
       const body = {
-        Status: action === 'close' ? 'Closed' : 'In Progress',
+        Status: action === 'close' ? 'Closed' : (action === 'pause' ? 'On Hold' : 'In Progress'),
         OperatorID: currentUser.EmpID,
-        transition: action
+        transition: action === 'pause' ? 'hold' : action
       };
       if (action === 'close') {
         body.ResolutionRemarks = remarks || '';
@@ -373,14 +374,14 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ EmpID: empId })
       });
-      if (res.ok) fetchMasterDatabaseCaches();
+      if (res.ok) await fetchMasterDatabaseCaches();
     } catch (err) { console.error(err); }
   };
 
-  const availableCategories = [...new Set((globalClassifications || []).filter((c) => c.ProjectID === parseInt(formTool) && c.TicketType === formType).map((c) => c.Category))];
+  const availableCategories = [...new Set((globalClassifications || []).filter((c) => c.ProjectID === parseInt(formTool) && c.TicketType === formType && c.IsActive !== 0).map((c) => c.Category))];
   if (formTool) availableCategories.push('Not Mentioned');
 
-  const availableSubCategories = (globalClassifications || []).filter((c) => c.ProjectID === parseInt(formTool) && c.Category === formCategory && c.TicketType === formType).map((c) => c.SubCategory);
+  const availableSubCategories = (globalClassifications || []).filter((c) => c.ProjectID === parseInt(formTool) && c.Category === formCategory && c.TicketType === formType && c.IsActive !== 0).map((c) => c.SubCategory);
   if (formCategory) availableSubCategories.push('Not Mentioned');
 
   const engineersList = (globalUsersList || []).filter((u) => u.Role?.trim().toLowerCase() === 'team member' || u.Role?.trim().toLowerCase() === 'support engineer');
@@ -417,7 +418,7 @@ if (!currentUser) {
     <div className={`app-workspace-layout ${theme}`} style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-app)', color: 'var(--text-primary)', fontFamily: 'sans-serif' }}>
       <Navbar currentUser={currentUser} theme={theme} toggleTheme={toggleTheme} setDrawerOpen={(v) => { setDrawerOpen(v); if (v) setHasNewLogs(false); }} hasNewLogs={hasNewLogs} loading={loading} refreshAllData={fetchMasterDatabaseCaches} handleLogout={handleLogout} isOperatorView={isOperatorView} setIsOperatorView={setIsOperatorView} />
       <SidebarLogs drawerOpen={drawerOpen} setDrawerOpen={setDrawerOpen} emailLogs={emailTelemetryLogs} />
-      <main style={{ flex: 1, padding: '1.5rem', display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', alignItems: 'start', width: '100%', boxSizing: 'border-box' }}>
+      <main style={{ flex: 1, padding: '1.5rem', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)', gap: '1.5rem', alignItems: 'start', width: '100%', boxSizing: 'border-box' }}>
         <TicketForm
           currentUser={currentUser}
           projects={globalProjects}
@@ -462,6 +463,8 @@ if (!currentUser) {
           setFilterStatus={setFilterStatus}
           filterBreach={filterBreach}
           setFilterBreach={setFilterBreach}
+          filterTicketType={filterTicketType}
+          setFilterTicketType={setFilterTicketType}
           filteredTickets={globalTickets}
           setTickets={setGlobalTickets}
           engineers={engineersList}

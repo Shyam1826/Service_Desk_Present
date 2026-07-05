@@ -801,6 +801,37 @@ tr:hover td {
   background-color: #e0efff !important; /* Slightly deeper tint on hover */
 }
 
+/* Dark mode overrides for ticket queue table */
+html.theme-dark .ticket-queue-table th {
+  background-color: #0f172a !important;
+  color: var(--text-secondary) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+html.theme-dark .ticket-queue-table tbody tr:nth-child(odd) td {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+}
+
+html.theme-dark .ticket-queue-table tbody tr:nth-child(even) td {
+  background-color: #151f32 !important;
+  color: var(--text-primary) !important;
+}
+
+html.theme-dark .ticket-queue-table tbody tr:hover td {
+  background-color: var(--row-hover-bg) !important;
+}
+
+/* Deactivated row styling */
+.deactivated-row td {
+  background-color: rgba(239, 68, 68, 0.03) !important;
+  color: var(--text-secondary) !important;
+}
+html.theme-dark .deactivated-row td {
+  background-color: rgba(239, 68, 68, 0.08) !important;
+  color: var(--text-secondary) !important;
+}
+
 /* Feature 6: Uniform typography baseline in System Audit Logs table */
 .audit-log-table {
   width: 100%;

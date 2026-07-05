@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import * as XLSX from 'xlsx';
-import { Ticket, User, Plus, Save, Edit, FileText, Clock, Info, X, Settings, Search, AlertTriangle, Shield, CheckCircle, Database, Trash2, Download, Upload, ChevronDown } from 'lucide-react';
+import { Ticket, User, Plus, Save, Edit, FileText, Clock, Info, X, Settings, Search, AlertTriangle, Shield, CheckCircle, Database, Trash2, Download, Upload, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const fontWeight700 = '700';
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
@@ -497,6 +497,128 @@ function CheckboxMultiSelector({ label, options, selectedValues, onChange, place
   );
 }
 
+// Unified, styled pagination utility widget mimicking modern arrow/number card designs
+function PaginationWidget({ currentPage, totalPages, onPageChange, totalItems }) {
+  if (totalPages <= 1) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginTop: '1.25rem', gap: '0.5rem', width: '100%' }}>
+        <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #64748b)', fontWeight: 500 }}>
+          Page 1 of 1 ({totalItems} items)
+        </span>
+      </div>
+    );
+  }
+
+  const getPageRange = () => {
+    const delta = 1; // number of pages to show on either side of current page
+    const range = [];
+    const rangeWithDots = [];
+    let l;
+
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= currentPage - delta && i <= currentPage + delta)) {
+        range.push(i);
+      }
+    }
+
+    for (let i of range) {
+      if (l) {
+        if (i - l === 2) {
+          rangeWithDots.push(l + 1);
+        } else if (i - l > 2) {
+          rangeWithDots.push('...');
+        }
+      }
+      rangeWithDots.push(i);
+      l = i;
+    }
+
+    return rangeWithDots;
+  };
+
+  const pages = getPageRange();
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', marginTop: '1.25rem', gap: '0.5rem', width: '100%' }}>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.35rem',
+        background: 'var(--bg-surface, #ffffff)',
+        padding: '0.4rem 0.6rem',
+        borderRadius: '8px',
+        border: '1px solid var(--border-color, #cbd5e1)',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+        width: 'fit-content'
+      }}>
+        {/* Left Chevron Button */}
+        <button
+          type="button"
+          disabled={currentPage === 1}
+          onClick={() => onPageChange(currentPage - 1)}
+          className={`flex items-center justify-center p-1.5 rounded-md transition-colors ${currentPage === 1
+            ? 'text-slate-400 bg-slate-100 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed opacity-50'
+            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
+            }`}
+          style={{ border: 'none', background: 'transparent' }}
+        >
+          <ChevronLeft size={16} />
+        </button>
+
+        {/* Page numbers */}
+        {pages.map((p, idx) => {
+          if (p === '...') {
+            return (
+              <span
+                key={`dots-${idx}`}
+                className="px-2 py-1 text-slate-500 dark:text-slate-400 font-medium"
+                style={{ minWidth: '2rem', textAlign: 'center' }}
+              >
+                ...
+              </span>
+            );
+          }
+
+          const isCurrent = p === currentPage;
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPageChange(p)}
+              className={isCurrent ? "bg-blue-500 text-white font-bold rounded px-3 py-1" : "bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1 font-semibold rounded text-sm"}
+              style={{
+                border: 'none',
+                cursor: 'pointer',
+                minWidth: '2rem',
+                textAlign: 'center'
+              }}
+            >
+              {p}
+            </button>
+          );
+        })}
+
+        {/* Right Chevron Button */}
+        <button
+          type="button"
+          disabled={currentPage === totalPages}
+          onClick={() => onPageChange(currentPage + 1)}
+          className={`flex items-center justify-center p-1.5 rounded-md transition-colors ${currentPage === totalPages
+            ? 'text-slate-400 bg-slate-100 dark:bg-slate-800 dark:text-slate-600 cursor-not-allowed opacity-50'
+            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer'
+            }`}
+          style={{ border: 'none', background: 'transparent' }}
+        >
+          <ChevronRight size={16} />
+        </button>
+      </div>
+      <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary, #64748b)' }}>
+        Page {currentPage} of {totalPages} ({totalItems} items)
+      </span>
+    </div>
+  );
+}
+
 const formatTimestamp = (ts) => {
   if (!ts) return 'N/A';
   try {
@@ -522,11 +644,18 @@ const formatTimestamp = (ts) => {
 
 export default function Dashboard({
   currentUser = {}, adminTab = 'Queue', setAdminTab, filterSeverity = 'All', setFilterSeverity, filterStatus = 'All', setFilterStatus, filterBreach = 'All', setFilterBreach,
+  filterTicketType = 'All', setFilterTicketType = () => { },
   filteredTickets: rawTicketsProp = [], setTickets, engineers = [], allUsers = [], units = [], departments = [], projects = [], classifications = [],
   handleDeactivateUser = () => { }, handleTicketTransition = () => { }, handleAddUnit = () => { }, handleAddDepartment = () => { },
   editingUsers = {}, handleEditRowChange = () => { }, handleSaveUserEdit = () => { }, handleAssignTicket = () => { },
-  isOperatorView = false, setIsOperatorView = () => { }, socket
+  isOperatorView = false, setIsOperatorView = () => { }, socket, refreshAllData = () => { }
 }) {
+  let filteredTickets = [];
+  let filteredApplications = [];
+  let filteredUsers = [];
+  let filteredUnits = [];
+  let filteredDepartments = [];
+
   // Column Visibility Config mapping with Persistent Cache LocalStorage
   const [visibleColumns, setVisibleColumns] = useState(() => {
     const defaults = [
@@ -602,6 +731,7 @@ export default function Dashboard({
   const [userVisibilityFilter, setUserVisibilityFilter] = useState('Active Only');
   const [appVisibilityFilter, setAppVisibilityFilter] = useState('Active Only');
   const [unitVisibilityFilter, setUnitVisibilityFilter] = useState('Active Only');
+  const [classVisibilityFilter, setClassVisibilityFilter] = useState('Active Only');
   const [unitSearchQuery, setUnitSearchQuery] = useState('');
   const [infraTab, setInfraTab] = useState('units');
   const [deptSearchQuery, setDeptSearchQuery] = useState('');
@@ -751,6 +881,13 @@ export default function Dashboard({
   const [editUserEmail, setEditUserEmail] = useState('');
   const [editUserRole, setEditUserRole] = useState('user');
 
+  const [viewMode, setViewMode] = useState('active');
+  const [ticketPage, setTicketPage] = useState(1);
+  const [appPage, setAppPage] = useState(1);
+  const [userPage, setUserPage] = useState(1);
+  const [unitPage, setUnitPage] = useState(1);
+  const [deptPage, setDeptPage] = useState(1);
+
   // File Upload Reference for Bulk Import
   const fileInputRef = useRef(null);
 
@@ -778,39 +915,15 @@ export default function Dashboard({
     setLocalFilterUnit('All');
     setLocalFilterDept('All');
     setLocalFilterApp('All');
+    if (typeof setFilterTicketType === 'function') {
+      setFilterTicketType('All');
+    }
     setSearchQuery('');
     setTicketFromDate('');
     setTicketToDate('');
   };
 
-  const filteredTickets = (rawTicketsProp || []).filter(ticket => {
-    // Under My Personal Space / User Workspace View, strictly show user's raised tickets
-    if (!isOperatorView) {
-      const selfEmpId = String(currentUser?.EmpID || '').trim().toLowerCase();
-      const raisedById = String(ticket?.RaisedByID || '').trim().toLowerCase();
-      if (raisedById !== selfEmpId) return false;
-    }
-    if (localFilterSeverity !== 'All' && ticket?.Severity !== localFilterSeverity) return false;
-    const statusMeta = evaluateDisplayStatus(ticket?.Status, ticket?.AssignedToID);
-    if (localFilterStatus !== 'All' && statusMeta.text !== localFilterStatus) return false;
-    if (localFilterUnit !== 'All' && ticket?.Unit !== localFilterUnit) return false;
-    if (localFilterDept !== 'All' && ticket?.Department !== localFilterDept) return false;
-    if (localFilterApp !== 'All' && ticket?.ApplicationTool !== localFilterApp) return false;
-
-    // Date range filters with robust empty boundary bypass check
-    if (ticketFromDate) {
-      const fromDate = new Date(ticketFromDate + 'T00:00:00');
-      const ticketDate = new Date(ticket?.CreatedAt);
-      if (isNaN(fromDate.getTime()) || ticketDate < fromDate) return false;
-    }
-    if (ticketToDate) {
-      const toDate = new Date(ticketToDate + 'T23:59:59');
-      const ticketDate = new Date(ticket?.CreatedAt);
-      if (isNaN(toDate.getTime()) || ticketDate > toDate) return false;
-    }
-
-    return true;
-  });
+  // filteredTickets is calculated at the bottom of the component logical setup area
 
   const filteredAuditLogs = (dbAuditLogs || []).filter(log => {
     if (auditFromDate) {
@@ -1035,6 +1148,7 @@ export default function Dashboard({
     }
   }, [adminTab]);
 
+
   // Auto-Reset Sub-Tab Navigation State when returning to User Workspace View
   useEffect(() => {
     if (!isOperatorView) {
@@ -1079,6 +1193,26 @@ export default function Dashboard({
     setTicketFormUnit('');
     setTicketFormDept('');
   }, [currentUser]);
+
+  useEffect(() => {
+    setTicketPage(1);
+  }, [searchQuery, filterTicketType, localFilterUnit, localFilterDept, localFilterApp, localFilterSeverity, localFilterStatus, ticketFromDate, ticketToDate, viewMode, filteredTickets.length]);
+
+  useEffect(() => {
+    setAppPage(1);
+  }, [appSearchQuery, appVisibilityFilter, filteredApplications.length]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [userSearch, userRoleFilter, userDeptFilter, userVisibilityFilter, filteredUsers.length]);
+
+  useEffect(() => {
+    setUnitPage(1);
+  }, [unitSearchQuery, unitVisibilityFilter, filteredUnits.length]);
+
+  useEffect(() => {
+    setDeptPage(1);
+  }, [deptSearchQuery, deptVisibilityFilter, filteredDepartments.length]);
 
   // Session Initialization Security Gate (Prevents flashing/blanking on hard reloads)
   if (!currentUser || Object.keys(currentUser).length === 0 || !currentUser.EmpID) {
@@ -1222,7 +1356,8 @@ export default function Dashboard({
         if (selectedAppForClassifications?.ProjectID === projectId) {
           setSelectedAppForClassifications(null);
         }
-        syncAllCacheLayers();
+        await refreshAllData();
+        await syncAllCacheLayers();
         triggerTimedUIMessage('success', `Application profile ${actionText}d successfully.`);
       } else {
         triggerTimedUIMessage('error', 'Failed to change application context parameters.');
@@ -1232,17 +1367,19 @@ export default function Dashboard({
     }
   };
 
-  const handleSoftDeleteClassification = async (classificationId) => {
-    if (!window.confirm("Are you sure you want to soft-delete this classification mapping route?")) return;
+  const handleSoftDeleteClassification = async (classificationId, isActive) => {
+    const actionText = isActive === 0 ? 'activate' : 'deactivate';
+    if (!window.confirm(`Are you sure you want to ${actionText} this classification mapping route?`)) return;
     try {
       const res = await fetch(`${API_BASE_URL}/classifications/${classificationId}`, {
         method: 'DELETE'
       });
       if (res.ok) {
-        syncAllCacheLayers();
-        triggerTimedUIMessage('success', 'Classification route path removed successfully.');
+        await refreshAllData();
+        await syncAllCacheLayers();
+        triggerTimedUIMessage('success', `Classification route path ${actionText}d successfully.`);
       } else {
-        triggerTimedUIMessage('error', 'Failed to clear selected map configuration.');
+        triggerTimedUIMessage('error', 'Failed to change classification active status.');
       }
     } catch (err) {
       console.error(err);
@@ -1518,6 +1655,42 @@ export default function Dashboard({
 
   const applications = (applicationsList && applicationsList.length > 0) ? applicationsList : (projects || []);
 
+  const ticketTypeOptions = [
+    { id: 'All', name: 'All Ticket Types' },
+    { id: 'Service Request', name: 'Service Request' },
+    { id: 'Incident Request', name: 'Incident Request' }
+  ];
+
+  const severityOptions = [
+    { id: 'All', name: 'All Severities' },
+    { id: 'Basic', name: 'Basic' },
+    { id: 'Moderate', name: 'Moderate' },
+    { id: 'Severe', name: 'Severe' }
+  ];
+
+  const statusOptions = [
+    { id: 'All', name: 'All' },
+    { id: 'Open', name: 'Open' },
+    { id: 'In Progress', name: 'In Progress' },
+    { id: 'On Hold', name: 'On Hold' },
+    { id: 'Closed', name: 'Closed' }
+  ];
+
+  const unitOptions = [
+    { id: 'All', name: 'All Locations' },
+    ...(units || []).map(u => ({ id: u.UnitName, name: u.UnitName }))
+  ];
+
+  const deptOptions = [
+    { id: 'All', name: 'All Departments' },
+    ...(departments || []).map(d => ({ id: d.DepartmentName, name: d.DepartmentName }))
+  ];
+
+  const appOptions = [
+    { id: 'All', name: 'All Applications' },
+    ...(applications || []).map(p => ({ id: p.ProjectName, name: p.ProjectName }))
+  ];
+
   const filteredDepartmentsForRaisingForm = (departments || []).filter(d => {
     if (!ticketFormUnit) return true;
     return (applications || []).some(p => p.UnitID === parseInt(ticketFormUnit) && p.DepartmentID === d.DepartmentID);
@@ -1527,111 +1700,112 @@ export default function Dashboard({
     return p.UnitID === parseInt(ticketFormUnit) && p.DepartmentID === parseInt(ticketFormDept);
   });
 
-  const availableCategoriesForForm = [...new Set((classifications || []).filter((c) => c.ProjectID === parseInt(ticketFormProject) && c.TicketType === ticketFormType).map((c) => c.Category))];
+  const availableCategoriesForForm = [...new Set((classifications || []).filter((c) => c.ProjectID === parseInt(ticketFormProject) && c.TicketType === ticketFormType && c.IsActive !== 0).map((c) => c.Category))];
   if (ticketFormProject) availableCategoriesForForm.push('Not Mentioned');
 
-  const availableSubCategoriesForForm = (classifications || []).filter((c) => c.ProjectID === parseInt(ticketFormProject) && c.Category === ticketFormCategory && c.TicketType === ticketFormType).map((c) => c.SubCategory);
+  const availableSubCategoriesForForm = (classifications || []).filter((c) => c.ProjectID === parseInt(ticketFormProject) && c.Category === ticketFormCategory && c.TicketType === ticketFormType && c.IsActive !== 0).map((c) => c.SubCategory);
   if (ticketFormCategory) availableSubCategoriesForForm.push('Not Mentioned');
 
   const isClearanceAllowed = curRoleLower === 'team member' || curRoleLower === 'application support manager' || curRoleLower === 'admin' || curRoleLower === 'administrator';
 
-  const filteredApplications = (applications || []).filter(app => {
-    if (appVisibilityFilter === 'Active Only') {
-      if (app.IsActive === 0) return false;
-    } else if (appVisibilityFilter === 'Deactivated Only') {
-      if (app.IsActive !== 0) return false;
+  filteredTickets = (rawTicketsProp || []).filter(ticket => {
+    // A. Filter Desk View Boundaries (Normalize strings to lowercase to prevent string-matching misses)
+    if (!isOperatorView) {
+      // PERSONAL DESK VIEW: All profiles must ONLY see tickets they raised themselves
+      const raiser = String(ticket.RaisedByID || '').trim().toLowerCase();
+      const myEmpId = String(currentUser.EmpID || '').trim().toLowerCase();
+      const myEmail = String(currentUser.Email || '').trim().toLowerCase();
+
+      if (raiser !== myEmpId && raiser !== myEmail) return false;
+    } else {
+      // WORK WORKSPACE DESK VIEW: Admins/Engineers see wide-scope queues matching their team access rights
+      const isUserAdmin = currentUser?.Role?.trim().toLowerCase() === 'admin' || currentUser?.Role?.trim().toLowerCase() === 'administrator';
+      if (!isUserAdmin && ticket.IsFromSupportedTeam !== 1) {
+        return false;
+      }
     }
+
+    // B. Filter Active Queue vs History Archive Toggle
+    const isClosed = ticket.Status === 'Closed';
+    if (viewMode === 'active' && isClosed) return false;
+    if (viewMode === 'history' && !isClosed) return false;
+
+    // C. Standard Filter Combinations
+    const matchSearchText = true; // Search query is handled at database query level by debouncing hook
+    const matchSeverity = localFilterSeverity === 'All' || ticket?.Severity === localFilterSeverity;
+    const statusMeta = evaluateDisplayStatus(ticket?.Status, ticket?.AssignedToID);
+    const matchStatus = (localFilterStatus === 'All' || statusMeta.text === localFilterStatus || ticket?.Status === localFilterStatus) && (localFilterUnit === 'All' || ticket?.Unit === localFilterUnit) && (localFilterDept === 'All' || ticket?.Department === localFilterDept);
+
+    let matchDates = true;
+    if (ticketFromDate) {
+      const fromDate = new Date(ticketFromDate + 'T00:00:00');
+      const ticketDate = new Date(ticket?.CreatedAt);
+      if (isNaN(fromDate.getTime()) || ticketDate < fromDate) matchDates = false;
+    }
+    if (ticketToDate) {
+      const toDate = new Date(ticketToDate + 'T23:59:59');
+      const ticketDate = new Date(ticket?.CreatedAt);
+      if (isNaN(toDate.getTime()) || ticketDate > toDate) matchDates = false;
+    }
+    const matchApplication = (localFilterApp === 'All' || ticket?.ApplicationTool === localFilterApp) && matchDates;
+    const matchTicketType = filterTicketType === 'All' || ticket.TicketType === filterTicketType;
+
+    return matchSearchText && matchSeverity && matchStatus && matchApplication && matchTicketType;
+  });
+
+  filteredApplications = (applications || []).filter(app => {
+    if (appVisibilityFilter === 'Active Only' && (app.IsActive === 0 || app.IsActive === false)) return false;
+    if (appVisibilityFilter === 'Deactivated Only' && (app.IsActive !== 0 && app.IsActive !== false)) return false;
     const query = (appSearchQuery || '').toLowerCase().trim();
-    if (!query) return true;
-    return (
-      (app.ProjectName || '').toLowerCase().includes(query) ||
-      (app.Description || '').toLowerCase().includes(query)
-    );
+    return !query || (app.ProjectName || '').toLowerCase().includes(query) || (app.Description || '').toLowerCase().includes(query);
   });
 
-  const filteredUnits = (localUnits || []).filter(u => {
-    if (unitVisibilityFilter === 'Active Only') {
-      if (u.IsActive === 0) return false;
-    } else if (unitVisibilityFilter === 'Deactivated Only') {
-      if (u.IsActive !== 0) return false;
-    }
+  filteredUnits = (localUnits || []).filter(u => {
+    if (unitVisibilityFilter === 'Active Only' && (u.IsActive === 0 || u.IsActive === false)) return false;
+    if (unitVisibilityFilter === 'Deactivated Only' && (u.IsActive !== 0 && u.IsActive !== false)) return false;
     const q = (unitSearchQuery || '').toLowerCase().trim();
-    if (!q) return true;
-    return (u.UnitName || '').toLowerCase().includes(q);
+    return !q || (u.UnitName || '').toLowerCase().includes(q);
   });
 
-  const filteredDepartments = (localDepartments || []).filter(d => {
-    if (deptVisibilityFilter === 'Active Only') {
-      if (d.IsActive === 0) return false;
-    } else if (deptVisibilityFilter === 'Deactivated Only') {
-      if (d.IsActive !== 0) return false;
-    }
+  filteredDepartments = (localDepartments || []).filter(d => {
+    if (deptVisibilityFilter === 'Active Only' && (d.IsActive === 0 || d.IsActive === false)) return false;
+    if (deptVisibilityFilter === 'Deactivated Only' && (d.IsActive !== 0 && d.IsActive !== false)) return false;
     const q = (deptSearchQuery || '').toLowerCase().trim();
-    if (!q) return true;
-    return (d.DepartmentName || '').toLowerCase().includes(q);
+    return !q || (d.DepartmentName || '').toLowerCase().includes(q);
   });
 
-  // Dynamic unique array map filtering users down to their specified business unit context (departments)
-  const uniqueDepartmentsForFilter = [...new Set(
-    (allUsers || []).reduce((acc, u) => {
-      if (u.Department && u.Department.trim()) {
-        acc.push(u.Department.trim());
-      }
-      if (Array.isArray(u.DepartmentIDs)) {
-        u.DepartmentIDs.forEach(did => {
-          const matchedDept = (departments || []).find(d => d.DepartmentID === did);
-          if (matchedDept && matchedDept.DepartmentName) {
-            acc.push(matchedDept.DepartmentName.trim());
-          }
-        });
-      }
-      return acc;
-    }, [])
-  )].sort();
+  const uniqueDepartmentsForFilter = [...new Set((allUsers || []).reduce((acc, u) => {
+    if (u.Department && u.Department.trim()) acc.push(u.Department.trim());
+    if (Array.isArray(u.DepartmentIDs)) u.DepartmentIDs.forEach(did => { const m = (departments || []).find(d => d.DepartmentID === did); if (m?.DepartmentName) acc.push(m.DepartmentName.trim()); });
+    return acc;
+  }, []))].sort();
 
-  // Filter users by live search, role, and department
-  const filteredUsers = (allUsers || []).filter(user => {
-    if (userVisibilityFilter === 'Active Only') {
-      if (user.IsActive === 0) return false;
-    } else if (userVisibilityFilter === 'Deactivated Only') {
-      if (user.IsActive !== 0) return false;
-    }
+  filteredUsers = (allUsers || []).filter(user => {
+    if (userVisibilityFilter === 'Active Only' && (user.IsActive === 0 || user.IsActive === false)) return false;
+    if (userVisibilityFilter === 'Deactivated Only' && (user.IsActive !== 0 && user.IsActive !== false)) return false;
     const search = (userSearch || '').toLowerCase().trim();
-    if (search) {
-      const empId = (user.EmpID || '').toLowerCase();
-      const name = (user.Name || '').toLowerCase();
-      const email = (user.Email || '').toLowerCase();
-      if (!empId.includes(search) && !name.includes(search) && !email.includes(search)) {
-        return false;
-      }
-    }
-
-    if (userRoleFilter !== 'All') {
-      const role = (user.Role || '').trim().toLowerCase();
-      const filterRole = userRoleFilter.trim().toLowerCase();
-      if (role !== filterRole) {
-        return false;
-      }
-    }
-
-    if (userDeptFilter !== 'All') {
-      const filterDept = userDeptFilter.trim().toLowerCase();
-      const userDeptName = (user.Department || '').trim().toLowerCase();
-      let matchesDeptId = false;
-      if (Array.isArray(user.DepartmentIDs)) {
-        matchesDeptId = user.DepartmentIDs.some(did => {
-          const matched = (departments || []).find(d => d.DepartmentID === did);
-          return matched && matched.DepartmentName && matched.DepartmentName.trim().toLowerCase() === filterDept;
-        });
-      }
-      if (userDeptName !== filterDept && !matchesDeptId) {
-        return false;
-      }
-    }
-
+    if (search && !(user.EmpID || '').toLowerCase().includes(search) && !(user.Name || '').toLowerCase().includes(search) && !(user.Email || '').toLowerCase().includes(search)) return false;
+    if (userRoleFilter !== 'All' && (user.Role || '').trim().toLowerCase() !== userRoleFilter.trim().toLowerCase()) return false;
+    if (userDeptFilter !== 'All' && (user.Department || '').trim().toLowerCase() !== userDeptFilter.trim().toLowerCase() && !user.DepartmentIDs?.some(did => (departments || []).find(d => d.DepartmentID === did)?.DepartmentName?.trim().toLowerCase() === userDeptFilter.trim().toLowerCase())) return false;
     return true;
   });
 
+  const totalTicketPages = Math.ceil(filteredTickets.length / 10) || 1;
+  const paginatedTickets = (filteredTickets || []).slice((ticketPage - 1) * 10, ticketPage * 10);
+
+  const totalAppPages = Math.ceil(filteredApplications.length / 10) || 1;
+  const paginatedApplications = (filteredApplications || []).slice((appPage - 1) * 10, appPage * 10);
+
+  const totalUserPages = Math.ceil(filteredUsers.length / 10) || 1;
+  const paginatedUsers = (filteredUsers || []).slice((userPage - 1) * 10, userPage * 10);
+
+  const totalUnitPages = Math.ceil(filteredUnits.length / 10) || 1;
+  const paginatedUnits = (filteredUnits || []).slice((unitPage - 1) * 10, unitPage * 10);
+
+  const totalDeptPages = Math.ceil(filteredDepartments.length / 10) || 1;
+  const paginatedDepartments = (filteredDepartments || []).slice((deptPage - 1) * 10, deptPage * 10);
+
+  // 4. This is your existing visual layout return boundary block
   return (
     <div style={{ width: '100%' }}>
       <style>{`
@@ -1648,7 +1822,7 @@ export default function Dashboard({
         .app-pill { background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0.15rem 0.5rem; font-size: 0.7rem; font-weight: 600; white-space: nowrap; }
         .drawer-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.4); z-index: 100; display: none; }
         .drawer-overlay.active { display: block; }
-        .drawer-panel { position: fixed; top: 0; right: -400px; width: 30%; min-width: 360px; height: 100vh; background: #ffffff; border-left: 1px solid #cbd5e1; box-shadow: -4px 0 15px rgba(0,0,0,0.1); z-index: 101; transition: right 0.3s ease; padding: 1.5rem; box-sizing: border-box; }
+        .drawer-panel { position: fixed; top: 0; right: -400px; width: 30%; min-width: 360px; height: 100vh; border-left: 1px solid #cbd5e1; box-shadow: -4px 0 15px rgba(0,0,0,0.1); z-index: 101; transition: right 0.3s ease; padding: 1.5rem; box-sizing: border-box; }
         .drawer-panel.active { right: 0; }
         
         .managed-grid-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -1661,6 +1835,7 @@ export default function Dashboard({
         
         .tab-btn { padding: 0.4rem 0.8rem; font-size: 0.8125rem; font-weight: 600; transition: all 0.2s; }
         .searchable-combobox-input { width: 100%; padding: 0.55rem; border-radius: 4px; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-color); box-sizing: border-box; }
+        .non-interactive button, .non-interactive select, .non-interactive a { pointer-events: auto !important; }
       `}</style>
 
       {timedFeedbackMessage && (
@@ -1675,7 +1850,7 @@ export default function Dashboard({
       )}
 
       {/* Main 2-Column Dashboard Grid & Unified Workspace Layout Switch Pivot */}
-      <div style={{ display: 'grid', gridTemplateColumns: isOperatorView ? '1fr' : '1fr 2.5fr', gap: '1.5rem', alignItems: 'start', width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isOperatorView ? '1fr' : 'minmax(0, 1fr) minmax(0, 2.5fr)', gap: '1.5rem', alignItems: 'start', width: '100%', boxSizing: 'border-box' }}>
 
         {/* Left Column: Raise Request Form Panel (unmounted in Operator View) */}
         {!isOperatorView && (
@@ -1697,18 +1872,6 @@ export default function Dashboard({
                   <option value="Service Request">Service Request</option>
                   <option value="Incident Request">Incident Request</option>
                 </select>
-              </div>
-
-              {/* ID and Name side-by-side equal 50/50 splits */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-secondary)' }}>Employee ID</label>
-                  <input type="text" value={currentUser.EmpID || ''} className="autofill-success" style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-app)', border: '1px solid var(--border-color)', borderRadius: '4px', cursor: 'not-allowed', boxSizing: 'border-box', fontSize: '0.85rem' }} disabled />
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-secondary)' }}>Employee Name</label>
-                  <input type="text" value={currentUser.Name || ''} className="autofill-success" style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-app)', border: '1px solid var(--border-color)', borderRadius: '4px', cursor: 'not-allowed', boxSizing: 'border-box', fontSize: '0.85rem' }} disabled />
-                </div>
               </div>
 
               {/* SEARCHABLE AUTOCOMPLETE INPUT: Unit/Location */}
@@ -1761,74 +1924,87 @@ export default function Dashboard({
                 />
               </div>
 
-              {/* SEARCHABLE AUTOCOMPLETE INPUT: Category */}
+              {/* Dynamic Categorization dropdown with custom text input options */}
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Classification *</label>
-                <SearchableAutocomplete
-                  options={(availableCategoriesForForm || []).map(cat => ({ id: cat, name: cat }))}
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Issue Category *</label>
+                <select
                   value={ticketFormCategory}
-                  onChange={(val) => {
-                    setTicketFormCategory(val);
+                  onChange={(e) => {
+                    setTicketFormCategory(e.target.value);
                     setTicketFormSubCategory('');
+                    setTicketCustomCategory('');
+                    setTicketCustomSubCategory('');
                   }}
-                  placeholder="Search category..."
+                  required
                   disabled={!ticketFormProject}
-                />
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}
+                >
+                  <option value="">-- Choose Category --</option>
+                  {availableCategoriesForForm.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
               </div>
 
               {ticketFormCategory === 'Not Mentioned' && (
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.35rem' }}>Specify Custom Category*</label>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Specify Custom Category *</label>
                   <input
                     type="text"
+                    required
+                    placeholder="Enter custom category name"
                     value={ticketCustomCategory}
                     onChange={(e) => setTicketCustomCategory(e.target.value)}
-                    placeholder="Custom asset error category..."
-                    required
-                    style={{ width: '100%', padding: '0.5rem', boxSizing: 'border-box', fontSize: '0.85rem' }}
+                    style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem', boxSizing: 'border-box' }}
                   />
                 </div>
               )}
 
-              {/* SEARCHABLE AUTOCOMPLETE INPUT: SubCategory */}
+              {/* Dynamic Sub-categorization dropdown with custom text input options */}
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Sub-Classification  *</label>
-                <SearchableAutocomplete
-                  options={(availableSubCategoriesForForm || []).map(sub => ({ id: sub, name: sub }))}
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Issue Sub-Category *</label>
+                <select
                   value={ticketFormSubCategory}
-                  onChange={(val) => {
-                    setTicketFormSubCategory(val);
+                  onChange={(e) => {
+                    setTicketFormSubCategory(e.target.value);
+                    setTicketCustomSubCategory('');
                   }}
-                  placeholder="Search subcategory..."
+                  required
                   disabled={!ticketFormCategory}
-                />
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}
+                >
+                  <option value="">-- Choose Subcategory --</option>
+                  {availableSubCategoriesForForm.map(sub => (
+                    <option key={sub} value={sub}>{sub}</option>
+                  ))}
+                </select>
               </div>
 
               {ticketFormSubCategory === 'Not Mentioned' && (
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Specify Custom Sub-classification*</label>
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Specify Custom Sub-Category *</label>
                   <input
                     type="text"
+                    required
+                    placeholder="Enter custom sub-category name"
                     value={ticketCustomSubCategory}
                     onChange={(e) => setTicketCustomSubCategory(e.target.value)}
-                    placeholder="Unique runtime tracking symptoms..."
-                    required
-                    style={{ width: '100%', padding: '0.5rem', boxSizing: 'border-box', fontSize: '0.85rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                    style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem', boxSizing: 'border-box' }}
                   />
                 </div>
               )}
 
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Severity Level *</label>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-primary)' }}>Severity Priority Level *</label>
                 <select
                   value={ticketFormSeverity}
                   onChange={(e) => setTicketFormSeverity(e.target.value)}
                   required
                   style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}
                 >
-                  <option value="Basic">Basic Priority</option>
-                  <option value="Moderate">Moderate Priority</option>
-                  <option value="Severe">Severe Priority</option>
+                  <option value="Basic">Basic</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Severe">Severe</option>
                 </select>
               </div>
 
@@ -1837,67 +2013,41 @@ export default function Dashboard({
                 <textarea
                   value={ticketFormDesc}
                   onChange={(e) => setTicketFormDesc(e.target.value)}
-                  placeholder="Provide description of the problem"
-                  rows={3}
+                  placeholder="Provide details about the issue..."
                   required
-                  style={{ width: '100%', padding: '0.5rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px', resize: 'vertical', boxSizing: 'border-box', fontSize: '0.85rem' }}
+                  rows={4}
+                  style={{ width: '100%', padding: '0.55rem', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', fontSize: '0.85rem', resize: 'vertical', boxSizing: 'border-box' }}
                 />
-              </div>
-
-              {/* Styled upload button element next to the string indicator No file Chosen */}
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 'bold', marginBottom: '0.2rem', color: 'var(--text-secondary)' }}>Attach File</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById('ticket-file-input-local').click()}
-                    style={{
-                      padding: '0.5rem 1rem',
-                      fontSize: '0.8125rem',
-                      fontWeight: 600,
-                      backgroundColor: 'var(--bg-app)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease-in-out'
-                    }}
-                  >
-                    Choose File
-                  </button>
-                  <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                    {ticketFormAttachmentName || 'No file Chosen'}
-                  </span>
-                  <input
-                    id="ticket-file-input-local"
-                    type="file"
-                    accept=".png, .jpg, .jpeg, .doc, .docx, .xls, .xlsx, .ppt, .pptx"
-                    onChange={(e) => setTicketFormAttachmentName(e.target.files[0]?.name || '')}
-                    style={{ display: 'none' }}
-                  />
-                </div>
               </div>
 
               <button
                 type="submit"
-                className="btn btn-primary"
-                style={{ width: '100%', padding: '0.65rem', fontWeight: 'bold', fontSize: '0.85rem', marginTop: '0.35rem' }}
                 disabled={ticketFormSubmitting}
+                className="btn btn-primary"
+                style={{
+                  marginTop: '0.5rem',
+                  padding: '0.65rem',
+                  fontSize: '0.875rem',
+                  fontWeight: 'bold',
+                  cursor: ticketFormSubmitting ? 'not-allowed' : 'pointer',
+                  opacity: ticketFormSubmitting ? 0.7 : 1,
+                  transition: 'background-color 0.2s ease-in-out'
+                }}
               >
-                Raise Ticket
+                {ticketFormSubmitting ? 'Dispatching Ticket...' : '🚀 Dispatch Ticket'}
               </button>
-
             </form>
           </div>
         )}
 
-        {/* Right Column: Dashboard Elements Grid */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
+        {/* Right Column: Unified Workspace Views Router */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%', minWidth: 0, overflow: 'hidden' }}>
 
-          {/* Dashboard Tab Picker Controls (only mounted in Operator view) */}
-          {isOperatorView && (isAdmin || curRoleLower === 'application support manager' || curRoleLower === 'team leader') && !isUser && (
-            <div className="admin-picker-controls" style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+          {/* Unified workspace controls bar */}
+          {isOperatorView && (
+            <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
               <button
+                type="button"
                 onClick={() => setAdminTab('Queue')}
                 className={`btn tab-btn ${adminTab === 'Queue' ? 'btn-primary' : 'btn-secondary'}`}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
@@ -1906,17 +2056,21 @@ export default function Dashboard({
                 <span>Tickets Queue</span>
               </button>
 
-              <button
-                onClick={() => setAdminTab('Users')}
-                className={`btn tab-btn ${adminTab === 'Users' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-              >
-                <User size={14} />
-                <span>Master User Profiles</span>
-              </button>
+              {(isAdmin || curRoleLower === 'application support manager' || curRoleLower === 'team leader') && (
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('Users')}
+                  className={`btn tab-btn ${adminTab === 'Users' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                >
+                  <User size={14} />
+                  <span>Master User Profiles</span>
+                </button>
+              )}
 
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => setAdminTab('Applications')}
                   className={`btn tab-btn ${adminTab === 'Applications' ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
@@ -1928,6 +2082,7 @@ export default function Dashboard({
 
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => setAdminTab('Infrastructure')}
                   className={`btn tab-btn ${adminTab === 'Infrastructure' ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
@@ -1939,128 +2094,24 @@ export default function Dashboard({
 
               {isAdmin && (
                 <button
+                  type="button"
                   onClick={() => setAdminTab('AuditLogs')}
                   className={`btn tab-btn ${adminTab === 'AuditLogs' ? 'btn-primary' : 'btn-secondary'}`}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
                 >
-                  <Shield size={14} />
+                  <Database size={14} />
                   <span>System Audit Logs</span>
                 </button>
               )}
             </div>
           )}
 
-          {adminTab === 'Queue' && (
-            <div className="enterprise-card" style={{ background: 'var(--bg-surface)', padding: '1.5rem', border: '1px solid var(--border-color)', borderRadius: '8px', boxSizing: 'border-box', marginBottom: '1rem' }}>
-              <h3 style={{ margin: '0 0 1rem', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>🔍 Filter Tickets</h3>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'flex-end', width: '100%', boxSizing: 'border-box' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '2 1 220px', minWidth: '180px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Employee Name/Number/Ticket Number</label>
-                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      placeholder="Type employee ID, name, or ticket #..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '0.35rem 0.5rem 0.35rem 1.8rem',
-                        fontSize: '0.8125rem',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '4px',
-                        background: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        boxSizing: 'border-box'
-                      }}
-                    />
-                    <Search size={14} style={{ position: 'absolute', left: '0.5rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Severities</label>
-                  <select value={localFilterSeverity} onChange={(e) => setLocalFilterSeverity(e.target.value)} style={{ padding: '0.3rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                    <option value="All">All Severities</option>
-                    <option value="Basic">Basic</option>
-                    <option value="Moderate">Moderate</option>
-                    <option value="Severe">Severe</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status</label>
-                  <select value={localFilterStatus} onChange={(e) => setLocalFilterStatus(e.target.value)} style={{ padding: '0.3rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                    <option value="All">All Statuses</option>
-                    <option value="Not Assigned">Not Assigned</option>
-                    <option value="Assigned">Assigned</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="On Hold">On Hold</option>
-                    <option value="Closed">Closed</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Locations</label>
-                  <select value={localFilterUnit} onChange={(e) => setLocalFilterUnit(e.target.value)} style={{ padding: '0.3rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                    <option value="All">All Locations</option>
-                    {(units || []).map(u => <option key={u.UnitID} value={u.UnitName}>{u.UnitName}</option>)}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Departments</label>
-                  <select value={localFilterDept} onChange={(e) => setLocalFilterDept(e.target.value)} style={{ padding: '0.3rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                    <option value="All">All Departments</option>
-                    {(departments || []).map(d => <option key={d.DepartmentID} value={d.DepartmentName}>{d.DepartmentName}</option>)}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Applications</label>
-                  <select value={localFilterApp} onChange={(e) => setLocalFilterApp(e.target.value)} style={{ padding: '0.3rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}>
-                    <option value="All">All Applications</option>
-                    {(applications || []).map(p => <option key={p.ProjectID} value={p.ProjectName}>{p.ProjectName}</option>)}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>From Date</label>
-                  <input
-                    type="date"
-                    value={ticketFromDate}
-                    onChange={(e) => setTicketFromDate(e.target.value)}
-                    style={{ padding: '0.25rem 0.35rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 120px', minWidth: '110px' }}>
-                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>To Date</label>
-                  <input
-                    type="date"
-                    value={ticketToDate}
-                    onChange={(e) => setTicketToDate(e.target.value)}
-                    style={{ padding: '0.25rem 0.35rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', boxSizing: 'border-box' }}
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleClearFilters}
-                  className="btn btn-secondary"
-                  style={{ padding: '0.35rem 1rem', fontSize: '0.8125rem', height: '31px', borderRadius: '4px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          )}
-
+          {/* Tab Views Render Routing */}
           {adminTab === 'Queue' && (
             <>
-              {/* Upper Banner segment with columns dropdown (Part 1.2.2) */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border-color)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              {/* Upper Banner segment with columns dropdown */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>Ticket Queue</h3>
                   <span style={{
                     backgroundColor: 'var(--primary, #6366f1)',
@@ -2071,10 +2122,51 @@ export default function Dashboard({
                     fontWeight: 700,
                     boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
                   }}>
-                    Active Tickets: {(filteredTickets || []).filter(t => t.Status !== 'Closed').length}
+                    Active Tickets: {isOperatorView
+                      ? (rawTicketsProp || []).filter(t => t.Status !== 'Closed').length
+                      : (rawTicketsProp || []).filter(t => t.Status !== 'Closed' && (
+                        String(t.RaisedByID || '').trim().toLowerCase() === String(currentUser.EmpID || '').trim().toLowerCase() ||
+                        String(t.RaisedByID || '').trim().toLowerCase() === String(currentUser.Email || '').trim().toLowerCase()
+                      )).length
+                    }
                   </span>
+
+                  <div style={{ display: 'flex', gap: '0.25rem', background: 'var(--bg-app, #f1f5f9)', padding: '0.2.rem', borderRadius: '6px', marginLeft: '0.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => { setViewMode('active'); }}
+                      style={{
+                        fontSize: '0.72rem',
+                        padding: '0.2rem 0.5rem',
+                        borderRadius: '4px',
+                        border: 'none',
+                        background: viewMode === 'active' ? 'var(--primary, #6366f1)' : 'transparent',
+                        color: viewMode === 'active' ? '#ffffff' : 'var(--text-secondary)',
+                        cursor: 'pointer',
+                        fontWeight: 600
+                      }}
+                    >
+                      Active Tickets
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setViewMode('history'); }}
+                      style={{
+                        fontSize: '0.72rem',
+                        padding: '0.2rem 0.5rem',
+                        borderRadius: '4px',
+                        border: 'none',
+                        background: viewMode === 'history' ? 'var(--primary, #6366f1)' : 'transparent',
+                        color: viewMode === 'history' ? '#ffffff' : 'var(--text-secondary)',
+                        cursor: 'pointer',
+                        fontWeight: 600
+                      }}
+                    >
+                      History Archive
+                    </button>
+                  </div>
                 </div>
-                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <button
                     onClick={handleExportToExcel}
                     style={{
@@ -2102,6 +2194,139 @@ export default function Dashboard({
                 </div>
               </div>
 
+              {/* Search and Enterprise dynamic filters Toolbar */}
+              <div className="filter-toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', backgroundColor: 'var(--zebra-bg)', padding: '0.75rem', borderRadius: '8px', marginBottom: '1.25rem', border: '1px solid var(--border-color)' }}>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 200px' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Search Tickets</label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      placeholder="Type employee ID, name, or ticket ID..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      style={{
+                        padding: '0.35rem 0.5rem 0.35rem 1.8rem',
+                        fontSize: '0.8125rem',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '4px',
+                        background: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        boxSizing: 'border-box',
+                        width: '100%'
+                      }}
+                    />
+                    <Search size={14} style={{ position: 'absolute', left: '0.5rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Ticket Type</label>
+                  <select
+                    value={filterTicketType}
+                    onChange={(e) => setFilterTicketType(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {ticketTypeOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Locations</label>
+                  <select
+                    value={localFilterUnit}
+                    onChange={(e) => setLocalFilterUnit(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {unitOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Departments</label>
+                  <select
+                    value={localFilterDept}
+                    onChange={(e) => setLocalFilterDept(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {deptOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Applications</label>
+                  <select
+                    value={localFilterApp}
+                    onChange={(e) => setLocalFilterApp(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {appOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Severities</label>
+                  <select
+                    value={localFilterSeverity}
+                    onChange={(e) => setLocalFilterSeverity(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {severityOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status</label>
+                  <select
+                    value={localFilterStatus}
+                    onChange={(e) => setLocalFilterStatus(e.target.value)}
+                    style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                  >
+                    {statusOptions.map(opt => (
+                      <option key={opt.id} value={opt.id}>{opt.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>From Date</label>
+                  <input
+                    type="date"
+                    value={ticketFromDate}
+                    onChange={(e) => setTicketFromDate(e.target.value)}
+                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem', border: '1px solid var(--border-color)', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                  <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>To Date</label>
+                  <input
+                    type="date"
+                    value={ticketToDate}
+                    onChange={(e) => setTicketToDate(e.target.value)}
+                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.8125rem', border: '1px solid var(--border-color)', borderRadius: '4px', background: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+
+                <button
+                  onClick={handleClearFilters}
+                  className="btn btn-secondary"
+                  style={{ alignSelf: 'flex-end', padding: '0.35rem 0.75rem', fontSize: '0.8125rem', height: 'fit-content' }}
+                >
+                  Clear
+                </button>
+              </div>
+
               <div style={{ width: '100%', overflowX: 'auto', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px', marginBottom: '1rem' }}>
                 {filteredTickets.length === 0 ? (
                   <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -2109,57 +2334,68 @@ export default function Dashboard({
                     <span>No records found matching current view parameters.</span>
                   </div>
                 ) : (
-                  <table className="managed-grid-table ticket-queue-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '950px' }}>
-                    <thead>
-                      <tr style={{ backgroundColor: 'var(--bg-app)' }}>
-                        {visibleColumns.includes('ticketId') && <th style={{ width: '80px' }}>Ticket ID</th>}
-                        {visibleColumns.includes('ticketType') && <th style={{ width: '120px' }}>Ticket Type</th>}
-                        {visibleColumns.includes('username') && <th style={{ width: '140px' }}>Emp Name</th>}
-                        {visibleColumns.includes('unit') && <th style={{ width: '130px' }}>Unit</th>}
-                        {visibleColumns.includes('department') && <th style={{ width: '130px' }}>Department</th>}
-                        {visibleColumns.includes('application') && <th style={{ width: '140px' }}>Application</th>}
-                        {visibleColumns.includes('category') && <th style={{ width: '130px' }}>Category</th>}
-                        {visibleColumns.includes('subcategory') && <th style={{ width: '130px' }}>SubCategory</th>}
-                        {visibleColumns.includes('description') && <th style={{ width: '200px', minWidth: '200px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Description</th>}
-                        {visibleColumns.includes('severity') && <th style={{ width: '100px' }}>Severity</th>}
-                        {isOperatorView && visibleColumns.includes('status') && <th style={{ width: '110px' }}>Status</th>}
-                        {visibleColumns.includes('slaCountdown') && <th style={{ width: '140px' }}>SLA Countdown</th>}
-                        {visibleColumns.includes('tat') && <th style={{ width: '150px' }}>Turnaround Time (TAT)</th>}
+                  <table className="managed-grid-table ticket-queue-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700" style={{ tableLayout: 'fixed', width: '100%', minWidth: '1100px' }}>
+                    <thead className="bg-transparent text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                      <tr className="bg-transparent">
+                        {visibleColumns.includes('ticketId') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '80px' }}>Ticket ID</th>}
+                        {visibleColumns.includes('ticketType') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '120px' }}>Ticket Type</th>}
+                        {visibleColumns.includes('username') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '140px' }}>Emp Name</th>}
+                        {visibleColumns.includes('unit') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '130px' }}>Unit</th>}
+                        {visibleColumns.includes('department') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '130px' }}>Department</th>}
+                        {visibleColumns.includes('application') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '140px' }}>Application</th>}
+                        {visibleColumns.includes('category') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '130px' }}>Category</th>}
+                        {visibleColumns.includes('subcategory') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '130px' }}>SubCategory</th>}
+                        {visibleColumns.includes('description') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '200px', minWidth: '200px', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Description</th>}
+                        {visibleColumns.includes('severity') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '100px' }}>Severity</th>}
+                        {isOperatorView && visibleColumns.includes('status') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '110px' }}>Status</th>}
+                        {visibleColumns.includes('slaCountdown') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '140px' }}>SLA Countdown</th>}
+                        {visibleColumns.includes('tat') && <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '150px' }}>Turnaround Time (TAT)</th>}
                         {visibleColumns.includes('controls') && (
-                          <th style={{ width: '190px' }}>
-                            {isUser ? ' Fulfill Status' : 'Operator Control'}
+                          <th className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300" style={{ width: '280px' }}>
+                            {curRoleLower === 'user' ? ' Fulfill Status' : 'Operator Control'}
                           </th>
                         )}
                       </tr>
                     </thead>
-                    <tbody>
-                      {(filteredTickets || []).map((ticket) => {
+                    <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700">
+                      {(paginatedTickets || []).map((ticket) => {
                         const statusMeta = evaluateDisplayStatus(ticket?.Status, ticket?.AssignedToID);
                         const dynamicAssigneeOptions = eligibleAssignees[ticket?.TicketID] || (ticket?.AssignedToID ? [{ EmpID: ticket?.AssignedToID, Name: ticket?.AssignedToName || 'Current Assignee' }] : []);
                         return (
-                          <tr key={ticket?.TicketID} onClick={() => setSelectedTicket(ticket)} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
+                          <tr
+                            key={ticket?.TicketID}
+                            onClick={() => {
+                              const canView = isAdmin || curRoleLower === 'application support manager';
+                              if (canView) {
+                                setSelectedAuditTicket(ticket);
+                              }
+                            }}
+                            className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                            style={{ cursor: (isAdmin || curRoleLower === 'application support manager') ? 'pointer' : 'default' }}
+                          >
                             {visibleColumns.includes('ticketId') && (
-                              <td>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">
                                 <div style={{ fontWeight: 700 }}>#{ticket?.TicketID}</div>
                               </td>
                             )}
                             {visibleColumns.includes('ticketType') && (
-                              <td style={{ fontSize: '0.85rem' }}>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700" style={{ fontSize: '0.85rem' }}>
                                 {ticket?.TicketType || 'Request'}
                               </td>
                             )}
-                            {visibleColumns.includes('username') && <td>{ticket?.RaisedByName}</td>}
-                            {visibleColumns.includes('unit') && <td>{ticket?.Unit}</td>}
-                            {visibleColumns.includes('department') && <td>{ticket?.Department}</td>}
+                            {visibleColumns.includes('username') && <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">{ticket?.RaisedByName}</td>}
+                            {visibleColumns.includes('unit') && <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">{ticket?.Unit}</td>}
+                            {visibleColumns.includes('department') && <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">{ticket?.Department}</td>}
                             {visibleColumns.includes('application') && (
-                              <td>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">
                                 <strong>{ticket?.ApplicationTool}</strong>
                               </td>
                             )}
-                            {visibleColumns.includes('category') && <td>{ticket?.IssueCategory}</td>}
-                            {visibleColumns.includes('subcategory') && <td>{ticket?.IssueSubCategory}</td>}
+                            {visibleColumns.includes('category') && <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">{ticket?.IssueCategory}</td>}
+                            {visibleColumns.includes('subcategory') && <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">{ticket?.IssueSubCategory}</td>}
                             {visibleColumns.includes('description') && (
                               <td
+                                className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700"
                                 style={{
                                   width: '200px',
                                   minWidth: '200px',
@@ -2174,17 +2410,17 @@ export default function Dashboard({
                               </td>
                             )}
                             {visibleColumns.includes('severity') && (
-                              <td>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">
                                 <span className={`badge badge-${ticket?.Severity?.toLowerCase()}`}>{ticket?.Severity}</span>
                               </td>
                             )}
                             {isOperatorView && visibleColumns.includes('status') && (
-                              <td>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">
                                 <span className={`badge badge-${statusMeta.cssClass}`} style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>{statusMeta.text}</span>
                               </td>
                             )}
                             {visibleColumns.includes('slaCountdown') && (
-                              <td>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700">
                                 {ticket?.Status === 'Closed' ? (
                                   <span className="badge badge-closed" style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>Closed</span>
                                 ) : ticket?.Status === 'On Hold' ? (
@@ -2198,56 +2434,168 @@ export default function Dashboard({
                                 })()}
                               </td>
                             )}
-                            {/* 💡 Wrap your cell execution strictly with the visibleColumns includes gate check */}
                             {visibleColumns.includes('tat') && (
-                              <td style={{ padding: '0.75rem', fontSize: '0.8125rem', fontFamily: 'monospace', fontWeight: 600, color: '#1e1b4b' }}>
-                                {(() => {
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700" style={{ padding: '0.75rem', fontSize: '0.8125rem', fontFamily: 'monospace', fontWeight: 600 }}>
+                                {ticket?.Status === 'Closed' ? (() => {
                                   const netMin = ticket?.NetProcessingMinutes != null ? Number(ticket.NetProcessingMinutes) : 0;
                                   const h = Math.floor(netMin / 60);
                                   const m = netMin % 60;
                                   return `${netMin} Minutes (${h}h ${m}m)`;
-                                })()}
+                                })() : '—'}
                               </td>
                             )}
                             {visibleColumns.includes('controls') && (
-                              <td onClick={(e) => e.stopPropagation()}>
+                              <td className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700" onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap', minWidth: '260px', padding: '0.75rem' }}>
                                 {curRoleLower === 'user' ? (
-                                  <span className={`badge badge-${statusMeta.cssClass}`} style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>{statusMeta.text}</span>
-                                ) : (
-                                  <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                                    {isAdmin && <button onClick={() => setSelectedAuditTicket(ticket)} className="btn btn-secondary" style={{ padding: '0.2rem' }}><Info size={12} /></button>}
-                                    {(curRoleLower === 'team member' || curRoleLower === 'support engineer' || curRoleLower === 'engineer') && !ticket?.AssignedToID && <button onClick={() => handleTicketTransition(ticket?.TicketID, 'claim')} className="btn-primary" style={{ padding: '0.2rem 0.5rem', fontSize: '0.7rem' }}>Accept</button>}
-                                    {(isAdmin || curRoleLower === 'application support manager' || curRoleLower === 'team leader' || curRoleLower === 'manager') && ticket?.Status !== 'Closed' && (
-                                      <select
-                                        value={ticket?.AssignedToID || ''}
-                                        onFocus={() => fetchEligees(ticket?.TicketID)}
-                                        onChange={(e) => handleAssignTicket(ticket?.TicketID, e.target.value)}
-                                        style={{ padding: '0.15rem', fontSize: '0.7rem', width: '90px' }}
-                                      >
-                                        <option value="">Assign...</option>
-                                        {(dynamicAssigneeOptions || []).map(eng => (
-                                          <option key={eng.EmpID} value={eng.EmpID}>{eng.Name}</option>
-                                        ))}
-                                      </select>
-                                    )}
-                                    {ticket?.Status === 'In Progress' && (ticket?.SLA_Breached === 0 || !ticket?.SLA_Breached) && (new Date(ticket?.SLA_ResolutionDeadline) - currentTime > 0) && (isAdmin || ticket?.AssignedToID?.trim() === currentUser.EmpID?.trim()) && (
-                                      <button onClick={() => handleTicketTransition(ticket?.TicketID, 'hold')} className="btn-secondary" style={{ padding: '0.2rem 0.4rem', fontSize: '0.7rem', borderColor: '#f59e0b', color: '#f59e0b' }}>Hold</button>
-                                    )}
-                                    {ticket?.Status === 'On Hold' && (isAdmin || ticket?.AssignedToID?.trim() === currentUser.EmpID?.trim()) && (
-                                      <button onClick={() => handleTicketTransition(ticket?.TicketID, 'resume')} className="btn-secondary" style={{ padding: '0.2rem 0.4rem', fontSize: '0.7rem', borderColor: '#10b981', color: '#10b981' }}>Resume</button>
-                                    )}
-                                    {ticket?.Status !== 'Closed' && (isAdmin || ticket?.AssignedToID?.trim() === currentUser.EmpID?.trim()) && (
+                                  <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+                                    <span className={`badge badge-${statusMeta.cssClass}`} style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>{statusMeta.text}</span>
+                                    {ticket?.Status !== 'Closed' && (
                                       <button
-                                        onClick={() => {
-                                          setRemarksTicketId(ticket?.TicketID);
-                                          setResolutionRemarks('');
-                                          setShowCloseModal(true);
+                                        type="button"
+                                        className="btn btn-secondary text-red-500 hover:text-red-700"
+                                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (window.confirm(`Are you sure you want to self-close Ticket #${ticket.TicketID}?`)) {
+                                            if (typeof handleTicketTransition === 'function') {
+                                              handleTicketTransition(ticket.TicketID, 'close', 'Self-closed by user');
+                                            }
+                                          }
                                         }}
-                                        className="btn-secondary"
-                                        style={{ padding: '0.2rem 0.4rem', fontSize: '0.7rem', borderColor: '#ef4444', color: '#ef4444' }}
                                       >
                                         Close
                                       </button>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); setSelectedAuditTicket(ticket); }}
+                                      className="text-blue-500 hover:text-blue-700"
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center' }}
+                                      title="View Details"
+                                    >
+                                      <Info size={14} />
+                                    </button>
+
+                                    {ticket?.Status !== 'Closed' && (
+                                      <>
+                                        {(() => {
+                                          const canAssign = isAdmin || curRoleLower === 'application support manager';
+                                          if (canAssign) {
+                                            return (
+                                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Assigne to</span>
+                                                <select
+                                                  value={ticket?.AssignedToID || ''}
+                                                  onFocus={() => fetchEligees(ticket.TicketID)}
+                                                  onChange={(e) => {
+                                                    if (typeof handleAssignTicket === 'function') {
+                                                      handleAssignTicket(ticket.TicketID, e.target.value);
+                                                    }
+                                                  }}
+                                                  style={{
+                                                    padding: '0.25rem 0.5rem',
+                                                    fontSize: '0.75rem',
+                                                    borderRadius: '4px',
+                                                    border: '1px solid var(--border-color)',
+                                                    background: 'var(--bg-surface)',
+                                                    color: 'var(--text-primary)',
+                                                    maxWidth: '120px'
+                                                  }}
+                                                >
+                                                  <option value="">-- Assign Support --</option>
+                                                  {dynamicAssigneeOptions.map(eng => (
+                                                    <option key={eng.EmpID} value={eng.EmpID}>{eng.Name}</option>
+                                                  ))}
+                                                </select>
+                                              </div>
+                                            );
+                                          } else {
+                                            if (ticket?.AssignedToID) {
+                                              return (
+                                                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                                  Assigned by:<strong style={{ color: 'var(--text-primary)' }}> {ticket?.AssignedByName || 'Auto / Self'}</strong>
+                                                </span>
+                                              );
+                                            } else {
+                                              return (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (typeof handleTicketTransition === 'function') {
+                                                      handleTicketTransition(ticket.TicketID, 'claim');
+                                                    }
+                                                  }}
+                                                  className="btn btn-primary"
+                                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem', backgroundColor: '#10b981', color: '#ffffff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+                                                >
+                                                  Accept
+                                                </button>
+                                              );
+                                            }
+                                          }
+                                        })()}
+
+                                        {(() => {
+                                          const isEngineer = !(isAdmin || curRoleLower === 'application support manager');
+                                          const isAssigned = !!ticket?.AssignedToID;
+                                          if (isEngineer && !isAssigned) {
+                                            return null;
+                                          }
+                                          return (
+                                            <>
+                                              {isAssigned && (
+                                                ticket?.Status === 'On Hold' ? (
+                                                  <button
+                                                    type="button"
+                                                    className="btn btn-secondary text-emerald-500 hover:text-emerald-700"
+                                                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                                                    onClick={() => {
+                                                      if (typeof handleTicketTransition === 'function') {
+                                                        handleTicketTransition(ticket.TicketID, 'resume');
+                                                      }
+                                                    }}
+                                                  >
+                                                    Resume
+                                                  </button>
+                                                ) : (
+                                                  <button
+                                                    type="button"
+                                                    className="btn btn-secondary text-red-500 hover:text-red-700"
+                                                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                                                    onClick={() => {
+                                                      if (typeof handleTicketTransition === 'function') {
+                                                        handleTicketTransition(ticket.TicketID, 'pause');
+                                                      }
+                                                    }}
+                                                  >
+                                                    Pause
+                                                  </button>
+                                                )
+                                              )}
+
+                                              {(isAssigned || !isEngineer) && (
+                                                <button
+                                                  type="button"
+                                                  className="btn btn-primary text-blue-500 hover:text-blue-700"
+                                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem' }}
+                                                  onClick={() => {
+                                                    setRemarksTicketId(ticket.TicketID);
+                                                    setShowCloseModal(true);
+                                                  }}
+                                                >
+                                                  Close
+                                                </button>
+                                              )}
+                                            </>
+                                          );
+                                        })()}
+                                      </>
+                                    )}
+                                    {ticket?.Status === 'Closed' && (
+                                      <span className="badge badge-closed" style={{ fontSize: '0.72rem', padding: '0.25rem 0.5rem' }}>Closed</span>
                                     )}
                                   </div>
                                 )}
@@ -2260,6 +2608,14 @@ export default function Dashboard({
                   </table>
                 )}
               </div>
+              {filteredTickets.length > 0 && (
+                <PaginationWidget
+                  currentPage={ticketPage}
+                  totalPages={totalTicketPages}
+                  onPageChange={setTicketPage}
+                  totalItems={filteredTickets.length}
+                />
+              )}
             </>
           )}
 
@@ -2279,7 +2635,7 @@ export default function Dashboard({
                     style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}
                   >
                     <Plus size={16} />
-                    <span>+ Add New User Profile</span>
+                    <span>Add New User Profile</span>
                   </button>
                 </div>
               )}
@@ -2317,10 +2673,10 @@ export default function Dashboard({
                     style={{ padding: '0.35rem 0.5rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
                   >
                     <option value="All">All</option>
-                    <option value="admin">Admin</option>
+                    <option value="user">User</option>
                     <option value="team member">Team Member</option>
                     <option value="application support manager">Application Support Manager</option>
-                    <option value="user">User</option>
+                    <option value="admin">Admin</option>
                   </select>
                 </div>
 
@@ -2338,7 +2694,7 @@ export default function Dashboard({
                   </select>
                 </div>
 
-                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Profile Visibility Scope</label>
                   <select
                     value={userVisibilityFilter}
@@ -2365,82 +2721,123 @@ export default function Dashboard({
                 </button>
               </div>
 
-              {/* 🚀 FIXED: Injected layout overflow flags to ensure CheckboxMultiSelector drops down above table records cleanly */}
+              {/* Injected layout overflow flags to ensure CheckboxMultiSelector drops down above table records cleanly */}
               <div className={`table-container ${activeEditRow ? 'table-overflow-visible' : ''}`} style={{ width: '100%', overflowX: activeEditRow ? 'visible' : 'auto', overflowY: activeEditRow ? 'visible' : 'hidden', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px', position: 'relative' }}>
-                <table className="managed-grid-table" style={{ minWidth: '1000px', tableLayout: 'fixed', width: '100%', overflow: activeEditRow ? 'visible' : 'hidden' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: 'var(--bg-app)' }}>
+                <table className="managed-grid-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ minWidth: '1000px', tableLayout: 'fixed', width: '100%', overflow: activeEditRow ? 'visible' : 'hidden' }}>
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
                       <th style={{ width: '90px' }}>EmpID</th>
-                      <th style={{ width: '150px' }}>Full Name</th>
-                      <th style={{ width: '180px' }}>Email Address</th>
-                      <th style={{ width: '140px' }}>System Role</th>
-                      <th style={{ width: '180px' }}>Application</th>
-                      <th style={{ width: '150px' }}>Units</th>
-                      <th style={{ width: '150px' }}>Departments</th>
-                      <th style={{ width: '160px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
+                      <th style={{ width: '140px' }}>Full Name</th>
+                      <th style={{ width: '170px' }}>Email Address</th>
+                      <th style={{ width: '120px' }}>System Role</th>
+                      <th style={{ width: '160px' }}>Application</th>
+                      <th style={{ width: '130px' }}>Units</th>
+                      <th style={{ width: '130px' }}>Departments</th>
+                      <th style={{ width: '100px' }}>Status</th>
+                      <th style={{ width: '180px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                        <td colSpan={9} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
                           No users match the search criteria.
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((user) => {
+                      paginatedUsers.map((user) => {
+                        const isDeactivated = user.IsActive === 0 || user.IsActive === false;
                         return (
-                          <tr key={user.EmpID} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
-                            <td style={{ fontWeight: 700 }}>{user.EmpID}</td>
-                            <td>{user.Name}</td>
-                            <td>{user.Email}</td>
-                            <td style={{ textTransform: 'capitalize' }}>{user.Role}</td>
-                            <td>
+                          <tr key={user.EmpID} className={isDeactivated ? "deactivated-row non-interactive text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800" : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800"}>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800 font-bold">{user.EmpID}</td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                              {user.Name}
+                              {isDeactivated && <span className="ml-2 text-xs font-semibold text-red-500/70 dark:text-red-400/70">(Deactivated)</span>}
+                            </td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">{user.Email}</td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textTransform: 'capitalize' }}>{user.Role}</td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                               <div className="app-pill-container">
-                                {(user.ProjectIDs || []).length === 0 ? <span style={{ fontStyle: 'italic', fontSize: '0.7rem', color: 'var(--text-muted)' }}>General</span> : (user.ProjectIDs || []).map(pid => {
+                                {(user.ProjectIDs || []).length === 0 ? <span className="text-slate-500 dark:text-slate-400" style={{ fontStyle: 'italic', fontSize: '0.7rem' }}>General</span> : (user.ProjectIDs || []).map(pid => {
                                   const matchedApp = (applications || []).find(a => a.ProjectID === pid);
                                   return matchedApp ? <span key={pid} className="app-pill">{matchedApp.ProjectName}</span> : null;
                                 })}
                               </div>
                             </td>
-                            <td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                               <div className="app-pill-container">
-                                {(user.UnitIDs || []).length === 0 ? <span style={{ fontStyle: 'italic', fontSize: '0.7rem', color: 'var(--text-muted)' }}>General</span> : (user.UnitIDs || []).map(uid => {
+                                {(user.UnitIDs || []).length === 0 ? <span className="text-slate-500 dark:text-slate-400" style={{ fontStyle: 'italic', fontSize: '0.7rem' }}>General</span> : (user.UnitIDs || []).map(uid => {
                                   const matchedUnit = (units || []).find(u => u.UnitID === uid);
                                   return matchedUnit ? <span key={uid} className="app-pill">{matchedUnit.UnitName}</span> : null;
                                 })}
                               </div>
                             </td>
-                            <td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                               <div className="app-pill-container">
-                                {(user.DepartmentIDs || []).length === 0 ? <span style={{ fontStyle: 'italic', fontSize: '0.7rem', color: 'var(--text-muted)' }}>General</span> : (user.DepartmentIDs || []).map(did => {
+                                {(user.DepartmentIDs || []).length === 0 ? <span className="text-slate-500 dark:text-slate-400" style={{ fontStyle: 'italic', fontSize: '0.7rem' }}>General</span> : (user.DepartmentIDs || []).map(did => {
                                   const matchedDept = (departments || []).find(d => d.DepartmentID === did);
                                   return matchedDept ? <span key={did} className="app-pill">{matchedDept.DepartmentName}</span> : null;
                                 })}
                               </div>
                             </td>
-                            <td style={{ textAlign: 'right', paddingRight: '1rem' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'stretch' }}>
-                                <button onClick={() => startEditUser(user)} className="btn-claim" style={{ borderColor: 'var(--primary)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.2rem', padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}><Edit size={12} /> Edit</button>
-                                <button
-                                  onClick={() => handleDeactivateUser(user.EmpID)}
-                                  className="btn-close-ticket"
-                                  style={{
-                                    color: user.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    borderColor: user.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    padding: '0.25rem 0.5rem',
-                                    fontSize: '0.75rem',
-                                    background: 'transparent',
-                                    border: '1px solid',
-                                    borderRadius: '4px',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  {user.IsActive === 0 ? 'Activate' : 'Deactivate'}
-                                </button>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                              <span className="badge" style={{
+                                fontSize: '0.72rem',
+                                padding: '0.25rem 0.5rem',
+                                borderRadius: '4px',
+                                fontWeight: '600',
+                                backgroundColor: isDeactivated ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                                color: isDeactivated ? '#ef4444' : '#10b981',
+                                border: isDeactivated ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
+                              }}>
+                                {isDeactivated ? 'Deactive' : 'Active'}
+                              </span>
+                            </td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }}>
+                              <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
+                                {!isDeactivated ? (
+                                  <>
+                                    <button
+                                      onClick={() => startEditUser(user)}
+                                      className="text-blue-500 hover:text-blue-700"
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#3b82f6' }}
+                                      title="Edit user profile"
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      <Edit size={14} color="#3b82f6" style={{ color: '#3b82f6' }} />
+                                    </button>
+                                    <button
+                                      onClick={async () => {
+                                        await handleDeactivateUser(user.EmpID);
+                                        await refreshAllData();
+                                        await syncAllCacheLayers();
+                                      }}
+                                      className="text-red-500 hover:text-red-700"
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#ef4444' }}
+                                      title="Deactivate user"
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      <Trash2 size={15} color="#ef4444" style={{ color: '#ef4444' }} />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    onClick={async () => {
+                                      await handleDeactivateUser(user.EmpID);
+                                      await refreshAllData();
+                                      await syncAllCacheLayers();
+                                    }}
+                                    className="text-emerald-500 hover:text-emerald-700"
+                                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#10b981' }}
+                                    title="Activate user"
+                                    onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                  >
+                                    <CheckCircle size={15} color="#10b981" style={{ color: '#10b981' }} />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2450,6 +2847,14 @@ export default function Dashboard({
                   </tbody>
                 </table>
               </div>
+              {filteredUsers.length > 0 && (
+                <PaginationWidget
+                  currentPage={userPage}
+                  totalPages={totalUserPages}
+                  onPageChange={setUserPage}
+                  totalItems={filteredUsers.length}
+                />
+              )}
             </div>
           )}
 
@@ -2526,25 +2931,27 @@ export default function Dashboard({
                 </div>
               )}
 
-              <div style={{ width: '100%', overflowX: 'auto', overflowY: 'auto', maxHeight: '480px', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-                <table className="managed-grid-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '750px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: 'var(--bg-app)' }}>
-                      <th style={{ width: '220px' }}>Application Name</th>
-                      <th style={{ width: '280px' }}>Application URL</th>
-                      <th style={{ width: '220px' }}>Description Details</th>
-                      <th style={{ width: '120px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
+              <div style={{ width: '100%', overflowX: 'auto', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px', marginBottom: '1rem' }}>
+                <table className="managed-grid-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ tableLayout: 'fixed', width: '100%', minWidth: '750px' }}>
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th style={{ width: '200px' }}>Application Name</th>
+                      <th style={{ width: '250px' }}>Application URL</th>
+                      <th style={{ width: '200px' }}>Description Details</th>
+                      <th style={{ width: '100px' }}>Status</th>
+                      <th style={{ width: '180px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                     {filteredApplications.length === 0 ? (
                       <tr>
-                        <td colSpan={4} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                        <td colSpan={5} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
                           No software assets match the search criteria.
                         </td>
                       </tr>
                     ) : (
-                      filteredApplications.map(app => {
+                      paginatedApplications.map(app => {
+                        const isDeactivated = app.IsActive === 0 || app.IsActive === false;
                         const isSelected = selectedAppForClassifications?.ProjectID === app.ProjectID;
                         return (
                           <tr
@@ -2553,50 +2960,86 @@ export default function Dashboard({
                               setSelectedAppForClassifications(app);
                               classificationsSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
                             }}
-                            style={{
-                              borderBottom: '1px solid var(--border-color-muted)',
-                              background: isSelected ? 'rgba(99, 102, 241, 0.05)' : 'transparent'
-                            }}
+                            className={
+                              isDeactivated
+                                ? 'deactivated-row non-interactive text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800'
+                                : `text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${isSelected ? 'bg-indigo-50/30 dark:bg-indigo-950/20' : 'bg-white dark:bg-slate-900'
+                                }`
+                            }
+                            style={{ cursor: 'pointer' }}
                           >
-                            <td style={{ fontWeight: 700 }}>{app.ProjectName}</td>
-                            <td style={{ color: 'var(--primary)' }}>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontWeight: 700 }}>
+                              {app.ProjectName}
+                              {isDeactivated && <span className="ml-2 text-xs font-semibold text-red-500/70 dark:text-red-400/70">(Deactivated)</span>}
+                            </td>
+                            <td className="bg-transparent text-indigo-600 dark:text-indigo-400 border-slate-200 dark:border-slate-800">
                               {app.ApplicationURL ? (
                                 <a href={app.ApplicationURL} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
                                   {app.ApplicationURL}
                                 </a>
                               ) : (
-                                <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>No profile URL mapped</span>
+                                <span className="text-slate-500 dark:text-slate-400" style={{ fontStyle: 'italic' }}>No profile URL mapped</span>
                               )}
                             </td>
-                            <td style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{app.Description || 'N/A'}</td>
-                            <td style={{ textAlign: 'right', paddingRight: '1rem' }} onClick={(e) => e.stopPropagation()}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'stretch' }}>
-                                <button
-                                  onClick={() => handleStartEditApp(app)}
-                                  className="btn btn-secondary"
-                                  style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.2rem' }}
-                                >
-                                  <Edit size={12} /> Edit
-                                </button>
-                                <button
-                                  onClick={() => handleSoftDeleteProject(app.ProjectID, app.IsActive)}
-                                  className="btn-close-ticket"
-                                  style={{
-                                    color: app.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    borderColor: app.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    background: 'transparent',
-                                    border: '1px solid',
-                                    borderRadius: '4px',
-                                    padding: '0.25rem 0.5rem',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                  }}
-                                >
-                                  {app.IsActive === 0 ? 'Activate' : 'Deactivate'}
-                                </button>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{app.Description || 'N/A'}</td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                              <span className="badge" style={{
+                                fontSize: '0.72rem',
+                                padding: '0.25rem 0.5rem',
+                                borderRadius: '4px',
+                                fontWeight: '600',
+                                backgroundColor: isDeactivated ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                                color: isDeactivated ? '#ef4444' : '#10b981',
+                                border: isDeactivated ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
+                              }}>
+                                {isDeactivated ? 'Deactive' : 'Active'}
+                              </span>
+                            </td>
+                            <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
+                                {!isDeactivated ? (
+                                  <>
+                                    <button
+                                      onClick={() => handleStartEditApp(app)}
+                                      className="text-blue-500 hover:text-blue-700"
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#3b82f6' }}
+                                      title="Edit application profile"
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      <Edit size={14} color="#3b82f6" style={{ color: '#3b82f6' }} />
+                                    </button>
+                                    <button
+                                      onClick={async () => {
+                                        await handleSoftDeleteProject(app.ProjectID, app.IsActive);
+                                        await refreshAllData();
+                                        await syncAllCacheLayers();
+                                      }}
+                                      className="text-red-500 hover:text-red-700"
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#ef4444' }}
+                                      title="Deactivate application"
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      <Trash2 size={15} color="#ef4444" style={{ color: '#ef4444' }} />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    onClick={async () => {
+                                      await handleSoftDeleteProject(app.ProjectID, app.IsActive);
+                                      await refreshAllData();
+                                      await syncAllCacheLayers();
+                                    }}
+                                    className="text-emerald-500 hover:text-emerald-700"
+                                    style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#10b981' }}
+                                    title="Activate application"
+                                    onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                    onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                  >
+                                    <CheckCircle size={15} color="#10b981" style={{ color: '#10b981' }} />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2606,12 +3049,22 @@ export default function Dashboard({
                   </tbody>
                 </table>
               </div>
+              {filteredApplications.length > 0 && (
+                <PaginationWidget
+                  currentPage={appPage}
+                  totalPages={totalAppPages}
+                  onPageChange={setAppPage}
+                  totalItems={filteredApplications.length}
+                />
+              )}
 
               <div ref={classificationsSectionRef}>
                 {selectedAppForClassifications && (() => {
                   const filteredAndSortedClassifications = [...(classifications || [])]
                     .filter(c => c.ProjectID === selectedAppForClassifications.ProjectID)
                     .filter(c => {
+                      if (classVisibilityFilter === 'Active Only' && (c.IsActive === 0 || c.IsActive === false)) return false;
+                      if (classVisibilityFilter === 'Deactivated Only' && (c.IsActive !== 0 && c.IsActive !== false)) return false;
                       const search = classSearch.toLowerCase().trim();
                       if (search) {
                         const cat = (c.Category || '').toLowerCase();
@@ -2677,6 +3130,18 @@ export default function Dashboard({
                           />
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                          <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Classification Visibility</label>
+                          <select
+                            value={classVisibilityFilter}
+                            onChange={(e) => setClassVisibilityFilter(e.target.value)}
+                            style={{ padding: '0.3rem', fontSize: '0.8125rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}
+                          >
+                            <option value="Active Only">Active Only</option>
+                            <option value="Deactivated Only">Deactivated Only</option>
+                            <option value="All Records">All Records</option>
+                          </select>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                           <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Ticket Type</label>
                           <select
                             value={classTicketTypeFilter}
@@ -2704,10 +3169,10 @@ export default function Dashboard({
                           <Plus size={12} /> Add Classification
                         </button>
                       </div>
-                      <div style={{ width: '100%', overflowX: 'auto', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px', background: 'var(--bg-surface)' }}>
-                        <table className="managed-grid-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '600px' }}>
-                          <thead>
-                            <tr style={{ backgroundColor: 'var(--bg-app)' }}>
+                      <div style={{ width: '100%', overflowX: 'auto', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                        <table className="managed-grid-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ tableLayout: 'fixed', width: '100%', minWidth: '600px' }}>
+                          <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                            <tr>
                               <th style={{ width: '130px' }}>Category</th>
                               <th style={{ width: '130px' }}>Ticket Type</th>
                               <th style={{ width: '180px' }}>Subcategory</th>
@@ -2715,44 +3180,75 @@ export default function Dashboard({
                               <th style={{ width: '120px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                             {filteredAndSortedClassifications.length === 0 ? (
                               <tr>
-                                <td colSpan={5} style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                                <td colSpan={5} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
                                   No active classifications registered for this application.
                                 </td>
                               </tr>
                             ) : (
-                              filteredAndSortedClassifications.map(c => (
-                                <tr key={c.ClassificationID} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
-                                  <td style={{ fontWeight: 600 }}>{c.Category}</td>
-                                  <td style={{ fontSize: '0.8125rem' }}>{getNormalizedTicketType(c.TicketType)}</td>
-                                  <td>{c.SubCategory}</td>
-                                  <td style={{ fontSize: '0.78rem' }}>
-                                    <span style={{ color: '#10b981' }}>{c.SLA_Basic_Mins}m</span> / <span style={{ color: '#f59e0b' }}>{c.SLA_Moderate_Mins}m</span> / <span style={{ color: '#ef4444' }}>{c.SLA_Severe_Mins}m</span>
-                                  </td>
-                                  <td style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }}>
-                                    <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
-                                      <button
-                                        onClick={() => handleStartEditClassification(c)}
-                                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center' }}
-                                        title="Edit classification"
-                                      >
-                                        <Edit size={14} style={{ color: 'var(--primary)' }} />
-                                      </button>
-                                      <button
-                                        onClick={() => handleSoftDeleteClassification(c.ClassificationID)}
-                                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', transition: 'transform 0.15s' }}
-                                        title="Soft Delete SLA classification path"
-                                        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
-                                        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
-                                      >
-                                        <Trash2 size={15} style={{ color: '#ef4444' }} />
-                                      </button>
-                                    </div>
-                                  </td>
-                                </tr>
-                              ))
+                              filteredAndSortedClassifications.map(c => {
+                                const isDeactivated = c.IsActive === 0 || c.IsActive === false;
+                                return (
+                                  <tr key={c.ClassificationID} className={isDeactivated ? "deactivated-row non-interactive text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800" : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800"}>
+                                    <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontWeight: 600 }}>
+                                      {c.Category}
+                                      {isDeactivated && <span className="ml-2 text-xs font-semibold text-red-500/70 dark:text-red-400/70">(Deactivated)</span>}
+                                    </td>
+                                    <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontSize: '0.8125rem' }}>{getNormalizedTicketType(c.TicketType)}</td>
+                                    <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">{c.SubCategory}</td>
+                                    <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontSize: '0.78rem' }}>
+                                      <span className="text-emerald-500 font-semibold">{c.SLA_Basic_Mins}m</span> / <span className="text-amber-500 font-semibold">{c.SLA_Moderate_Mins}m</span> / <span className="text-red-500 font-semibold">{c.SLA_Severe_Mins}m</span>
+                                    </td>
+                                    <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }}>
+                                      <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
+                                        {!isDeactivated ? (
+                                          <>
+                                            <button
+                                              onClick={() => handleStartEditClassification(c)}
+                                              className="text-blue-500 hover:text-blue-700"
+                                              style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', color: '#3b82f6' }}
+                                              title="Edit classification"
+                                            >
+                                              <Edit size={14} color="#3b82f6" style={{ color: '#3b82f6' }} />
+                                            </button>
+                                            <button
+                                              onClick={async () => {
+                                                await handleSoftDeleteClassification(c.ClassificationID, c.IsActive);
+                                                await refreshAllData();
+                                                await syncAllCacheLayers();
+                                              }}
+                                              className="text-red-500 hover:text-red-700"
+                                              style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#ef4444' }}
+                                              title="Deactivate classification"
+                                              onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                              onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                            >
+                                              <Trash2 size={15} color="#ef4444" style={{ color: '#ef4444' }} />
+                                            </button>
+                                          </>
+                                        ) : (
+                                          <button
+                                            onClick={async () => {
+                                              await handleSoftDeleteClassification(c.ClassificationID, c.IsActive);
+                                              await refreshAllData();
+                                              await syncAllCacheLayers();
+                                            }}
+                                            className="text-emerald-500 hover:text-emerald-700"
+                                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s', color: '#10b981' }}
+                                            title="Activate classification"
+                                            onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                            onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                          >
+                                            <CheckCircle size={15} color="#10b981" style={{ color: '#10b981' }} />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })
                             )}
                           </tbody>
                         </table>
@@ -2770,7 +3266,7 @@ export default function Dashboard({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem' }}>
 
                 <div style={{ padding: '1.5rem', border: '1px solid var(--border-color)', borderRadius: '12px', backgroundColor: 'var(--zebra-bg)' }}>
-                  <h3>Add New Location (Unit)</h3>
+                  <h3>Add New Unit</h3>
                   <form onSubmit={async (e) => {
                     e.preventDefault();
                     const val = e.target.unitName.value.trim();
@@ -2831,7 +3327,7 @@ export default function Dashboard({
               {infraTab === 'units' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
                   <h3 style={{ margin: 0 }}>Units</h3>
-                  
+
                   <div className="filter-toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', backgroundColor: 'var(--zebra-bg)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 240px' }}>
                       <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Search Units</label>
@@ -2879,86 +3375,97 @@ export default function Dashboard({
                     >
                       Clear
                     </button>
-                  </div>
-
-                  <div style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-                    <table className="managed-grid-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '500px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: 'var(--bg-app)' }}>
-                          <th style={{ width: '100px' }}>Unit ID</th>
-                          <th>Unit Name</th>
-                          <th style={{ width: '150px' }}>Status</th>
-                          <th style={{ width: '150px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredUnits.length === 0 ? (
+                    <div style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <table className="managed-grid-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ tableLayout: 'fixed', width: '100%', minWidth: '500px' }}>
+                        <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                           <tr>
-                            <td colSpan={4} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                              No units found matching search criteria.
-                            </td>
+                            <th style={{ width: '100px' }}>Unit ID</th>
+                            <th>Unit Name</th>
+                            <th style={{ width: '150px' }}>Status</th>
+                            <th style={{ width: '150px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
                           </tr>
-                        ) : (
-                          filteredUnits.map(u => (
-                            <tr key={u.UnitID} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
-                              <td style={{ fontWeight: 700 }}>#{u.UnitID}</td>
-                              <td>{u.UnitName}</td>
-                              <td>
-                                <span style={{
-                                  padding: '0.15rem 0.5rem',
-                                  borderRadius: '9999px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 600,
-                                  background: u.IsActive === 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                                  color: u.IsActive === 0 ? '#ef4444' : '#10b981',
-                                  border: u.IsActive === 0 ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
-                                }}>
-                                  {u.IsActive === 0 ? 'Deactivated' : 'Active'}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: 'right', paddingRight: '1rem' }}>
-                                <button
-                                  onClick={async () => {
-                                    const actionText = u.IsActive === 0 ? 'activate' : 'deactivate';
-                                    if (!window.confirm(`Are you sure you want to ${actionText} the unit: ${u.UnitName}?`)) return;
-                                    try {
-                                      const res = await fetch(API_BASE_URL + '/infrastructure/units/toggle', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ UnitID: u.UnitID })
-                                      });
-                                      if (res.ok) {
-                                        syncAllCacheLayers();
-                                        fetchUnitsAndDepartments();
-                                        triggerTimedUIMessage('success', `Location unit ${actionText}d successfully.`);
-                                      } else {
-                                        triggerTimedUIMessage('error', 'Failed to toggle unit status.');
-                                      }
-                                    } catch (err) {
-                                      console.error(err);
-                                      triggerTimedUIMessage('error', 'Error calling status toggle endpoint.');
-                                    }
-                                  }}
-                                  className="btn-close-ticket"
-                                  style={{
-                                    color: u.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    borderColor: u.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    background: 'transparent',
-                                    border: '1px solid',
-                                    borderRadius: '4px',
-                                    padding: '0.25rem 0.5rem',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  {u.IsActive === 0 ? 'Activate' : 'Deactivate'}
-                                </button>
+                        </thead>
+                        <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                          {filteredUnits.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                                No units found matching search criteria.
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            paginatedUnits.map(u => (
+                              <tr key={u.UnitID} className={u.IsActive === 0 ? "opacity-60 bg-slate-100/50 dark:bg-slate-900/40 non-interactive text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800" : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800"}>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontWeight: 700 }}>#{u.UnitID}</td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                                  {u.UnitName}
+                                  {u.IsActive === 0 && <span className="ml-2 text-xs font-semibold text-red-500/70 dark:text-red-400/70">(Deactivated)</span>}
+                                </td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                                  <span style={{
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '9999px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 600,
+                                    background: u.IsActive === 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                                    color: u.IsActive === 0 ? '#ef4444' : '#10b981',
+                                    border: u.IsActive === 0 ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
+                                  }}>
+                                    {u.IsActive === 0 ? 'Deactivated' : 'Active'}
+                                  </span>
+                                </td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }}>
+                                  <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
+                                    <button
+                                      onClick={async () => {
+                                        const actionText = u.IsActive === 0 ? 'activate' : 'deactivate';
+                                        if (!window.confirm(`Are you sure you want to ${actionText} the unit: ${u.UnitName}?`)) return;
+                                        try {
+                                          const res = await fetch(API_BASE_URL + '/infrastructure/units/toggle', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ UnitID: u.UnitID })
+                                          });
+                                          if (res.ok) {
+                                            await refreshAllData();
+                                            await syncAllCacheLayers();
+                                            fetchUnitsAndDepartments();
+                                            triggerTimedUIMessage('success', `Location unit ${actionText}d successfully.`);
+                                          } else {
+                                            triggerTimedUIMessage('error', 'Failed to toggle unit status.');
+                                          }
+                                        } catch (err) {
+                                          console.error(err);
+                                          triggerTimedUIMessage('error', 'Error calling status toggle endpoint.');
+                                        }
+                                      }}
+                                      className={u.IsActive === 0 ? "text-emerald-500 hover:text-emerald-700" : "text-red-500 hover:text-red-700"}
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s' }}
+                                      title={u.IsActive === 0 ? "Activate unit" : "Deactivate unit"}
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      {u.IsActive === 0 ? (
+                                        <CheckCircle size={15} className="text-emerald-500 hover:text-emerald-700" />
+                                      ) : (
+                                        <Trash2 size={15} className="text-red-500 hover:text-red-700" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {filteredUnits.length > 0 && (
+                      <PaginationWidget
+                        currentPage={unitPage}
+                        totalPages={totalUnitPages}
+                        onPageChange={setUnitPage}
+                        totalItems={filteredUnits.length}
+                      />
+                    )}
                   </div>
                 </div>
               )}
@@ -2966,7 +3473,7 @@ export default function Dashboard({
               {infraTab === 'departments' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
                   <h3 style={{ margin: 0 }}>Departments</h3>
-                  
+
                   <div className="filter-toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', backgroundColor: 'var(--zebra-bg)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: '1 1 240px' }}>
                       <label style={{ fontSize: '0.6875rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Search Departments</label>
@@ -3014,86 +3521,97 @@ export default function Dashboard({
                     >
                       Clear
                     </button>
-                  </div>
-
-                  <div style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-                    <table className="managed-grid-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '500px' }}>
-                      <thead>
-                        <tr style={{ backgroundColor: 'var(--bg-app)' }}>
-                          <th style={{ width: '100px' }}>Dept ID</th>
-                          <th>Dept Name</th>
-                          <th style={{ width: '150px' }}>Status</th>
-                          <th style={{ width: '150px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredDepartments.length === 0 ? (
+                    <div style={{ width: '100%', overflowX: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      <table className="managed-grid-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ tableLayout: 'fixed', width: '100%', minWidth: '500px' }}>
+                        <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                           <tr>
-                            <td colSpan={4} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                              No departments found matching search criteria.
-                            </td>
+                            <th style={{ width: '100px' }}>Dept ID</th>
+                            <th>Dept Name</th>
+                            <th style={{ width: '150px' }}>Status</th>
+                            <th style={{ width: '150px', textAlign: 'right', paddingRight: '1rem' }}>Actions</th>
                           </tr>
-                        ) : (
-                          filteredDepartments.map(d => (
-                            <tr key={d.DepartmentID} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
-                              <td style={{ fontWeight: 700 }}>#{d.DepartmentID}</td>
-                              <td>{d.DepartmentName}</td>
-                              <td>
-                                <span style={{
-                                  padding: '0.15rem 0.5rem',
-                                  borderRadius: '9999px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 600,
-                                  background: d.IsActive === 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                                  color: d.IsActive === 0 ? '#ef4444' : '#10b981',
-                                  border: d.IsActive === 0 ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
-                                }}>
-                                  {d.IsActive === 0 ? 'Deactivated' : 'Active'}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: 'right', paddingRight: '1rem' }}>
-                                <button
-                                  onClick={async () => {
-                                    const actionText = d.IsActive === 0 ? 'activate' : 'deactivate';
-                                    if (!window.confirm(`Are you sure you want to ${actionText} the department: ${d.DepartmentName}?`)) return;
-                                    try {
-                                      const res = await fetch(API_BASE_URL + '/infrastructure/departments/toggle', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ DepartmentID: d.DepartmentID })
-                                      });
-                                      if (res.ok) {
-                                        syncAllCacheLayers();
-                                        fetchUnitsAndDepartments();
-                                        triggerTimedUIMessage('success', `Department ${actionText}d successfully.`);
-                                      } else {
-                                        triggerTimedUIMessage('error', 'Failed to toggle department status.');
-                                      }
-                                    } catch (err) {
-                                      console.error(err);
-                                      triggerTimedUIMessage('error', 'Error calling status toggle endpoint.');
-                                    }
-                                  }}
-                                  className="btn-close-ticket"
-                                  style={{
-                                    color: d.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    borderColor: d.IsActive === 0 ? '#10b981' : '#ef4444',
-                                    background: 'transparent',
-                                    border: '1px solid',
-                                    borderRadius: '4px',
-                                    padding: '0.25rem 0.5rem',
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  {d.IsActive === 0 ? 'Activate' : 'Deactivate'}
-                                </button>
+                        </thead>
+                        <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                          {filteredDepartments.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                                No departments found matching search criteria.
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          ) : (
+                            paginatedDepartments.map(d => (
+                              <tr key={d.DepartmentID} className={d.IsActive === 0 ? "opacity-60 bg-slate-100/50 dark:bg-slate-900/40 non-interactive text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800" : "bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800"}>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ fontWeight: 700 }}>#{d.DepartmentID}</td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                                  {d.DepartmentName}
+                                  {d.IsActive === 0 && <span className="ml-2 text-xs font-semibold text-red-500/70 dark:text-red-400/70">(Deactivated)</span>}
+                                </td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
+                                  <span style={{
+                                    padding: '0.15rem 0.5rem',
+                                    borderRadius: '9999px',
+                                    fontSize: '0.75rem',
+                                    fontWeight: 600,
+                                    background: d.IsActive === 0 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                                    color: d.IsActive === 0 ? '#ef4444' : '#10b981',
+                                    border: d.IsActive === 0 ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)'
+                                  }}>
+                                    {d.IsActive === 0 ? 'Deactivated' : 'Active'}
+                                  </span>
+                                </td>
+                                <td className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'right', paddingRight: '1rem', whiteSpace: 'nowrap' }}>
+                                  <div style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
+                                    <button
+                                      onClick={async () => {
+                                        const actionText = d.IsActive === 0 ? 'activate' : 'deactivate';
+                                        if (!window.confirm(`Are you sure you want to ${actionText} the department: ${d.DepartmentName}?`)) return;
+                                        try {
+                                          const res = await fetch(API_BASE_URL + '/infrastructure/departments/toggle', {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ DepartmentID: d.DepartmentID })
+                                          });
+                                          if (res.ok) {
+                                            await refreshAllData();
+                                            await syncAllCacheLayers();
+                                            fetchUnitsAndDepartments();
+                                            triggerTimedUIMessage('success', `Department ${actionText}d successfully.`);
+                                          } else {
+                                            triggerTimedUIMessage('error', 'Failed to toggle department status.');
+                                          }
+                                        } catch (err) {
+                                          console.error(err);
+                                          triggerTimedUIMessage('error', 'Error calling status toggle endpoint.');
+                                        }
+                                      }}
+                                      className={d.IsActive === 0 ? "text-emerald-500 hover:text-emerald-700" : "text-red-500 hover:text-red-700"}
+                                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '0.25rem', display: 'inline-flex', alignItems: 'center', transition: 'transform 0.15s' }}
+                                      title={d.IsActive === 0 ? "Activate department" : "Deactivate department"}
+                                      onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.15)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                                    >
+                                      {d.IsActive === 0 ? (
+                                        <CheckCircle size={15} className="text-emerald-500 hover:text-emerald-700" />
+                                      ) : (
+                                        <Trash2 size={15} className="text-red-500 hover:text-red-700" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    {filteredDepartments.length > 0 && (
+                      <PaginationWidget
+                        currentPage={deptPage}
+                        totalPages={totalDeptPages}
+                        onPageChange={setDeptPage}
+                        totalItems={filteredDepartments.length}
+                      />
+                    )}
                   </div>
                 </div>
               )}
@@ -3161,9 +3679,9 @@ export default function Dashboard({
               </div>
 
               <div style={{ width: '100%', overflowX: 'auto', display: 'block', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-                <table className="managed-grid-table audit-log-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '850px' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: 'var(--bg-app)' }}>
+                <table className="managed-grid-table audit-log-table bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ tableLayout: 'fixed', width: '100%', minWidth: '850px' }}>
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
                       <th style={{ width: '70px' }}>Log ID</th>
                       <th style={{ width: '160px' }}>Timestamp (IST)</th>
                       <th style={{ width: '120px' }}>Operator ID</th>
@@ -3172,20 +3690,20 @@ export default function Dashboard({
                       <th style={{ width: '320px' }}>Action details / Description</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800">
                     {filteredAuditLogs.length === 0 ? (
                       <tr>
-                        <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>No audit events logged in DB.</td>
+                        <td colSpan={6} className="bg-transparent text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-secondary)' }}>No audit events logged in DB.</td>
                       </tr>
                     ) : (
                       (filteredAuditLogs || []).map(log => (
-                        <tr key={log.AuditLogID} style={{ borderBottom: '1px solid var(--border-color-muted)' }}>
-                          <td style={{ fontWeight: 700 }}>#{log.AuditLogID}</td>
-                          <td style={{ fontFamily: 'monospace' }} className="monospace">{log.Timestamp}</td>
-                          <td><strong>{log.EmpID}</strong></td>
-                          <td>{log.OperatorName || 'System Service'}</td>
-                          <td style={{ color: 'var(--primary)' }}>{log.EventType}</td>
-                          <td style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        <tr key={log.AuditLogID} className="bg-transparent text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          <td className="p-3 font-bold">#{log.AuditLogID}</td>
+                          <td className="p-3 font-mono text-xs text-slate-500 dark:text-slate-400">{log.Timestamp}</td>
+                          <td className="p-3"><strong>{log.EmpID}</strong></td>
+                          <td className="p-3">{log.OperatorName || 'System Service'}</td>
+                          <td className="p-3 font-semibold text-indigo-600 dark:text-indigo-400">{log.EventType}</td>
+                          <td className="p-3 break-words whitespace-normal overflow-hidden text-ellipsis">
                             {log.ActionDescription || 'N/A'}
                           </td>
                         </tr>
@@ -3200,7 +3718,7 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* 🚀 FIXED: Injected scroll chaining block modifiers and styling configurations inside showAssetModal tree */}
+      {/* showAssetModal tree */}
       {showAssetModal && (
         <div
           className="audit-modal-backdrop"
@@ -3349,15 +3867,13 @@ export default function Dashboard({
                               setBulkImportFile(null);
                               if (fileInputRef.current) fileInputRef.current.value = '';
                             }}
-                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, color: 'var(--text-secondary)' }}
+                            style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justify: 'center', padding: 0, color: 'var(--text-secondary)' }}
                           >
                             <X size={14} />
                           </button>
                         </div>
                       )}
-                    </div>
 
-                    <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '0.75rem', display: 'flex', justifyContent: 'flex-end' }}>
                       <button
                         type="button"
                         onClick={handleBulkImportExcel}
@@ -3367,70 +3883,70 @@ export default function Dashboard({
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.35rem',
-                          cursor: !bulkImportFile ? 'not-allowed' : 'pointer',
-                          padding: '0.55rem 1rem',
-                          fontSize: '0.8125rem',
-                          opacity: !bulkImportFile ? 0.5 : 1
+                          cursor: bulkImportFile ? 'pointer' : 'not-allowed',
+                          opacity: bulkImportFile ? 1 : 0.6,
+                          padding: '0.45rem 0.8rem',
+                          fontSize: '0.8125rem'
                         }}
                       >
-                        <Upload size={14} />
-                        <span>Upload Bulk Data</span>
+                        <span>Upload</span>
                       </button>
                     </div>
                   </div>
 
-                  <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '1rem', marginTop: '0.5rem' }}>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>Or Add Classification Manually</div>
-                    <form onSubmit={handleDeployAssetWorkspace} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  <form onSubmit={handleDeployAssetWorkspace} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '1.5rem' }}>
                       <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Application Name</label>
-                        <select value={modalCatAppID} onChange={(e) => setModalCatAppID(e.target.value)} required style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}>
-                          <option value="">-- Select Application --</option>
-                          {(applications || []).map(app => <option key={app.ProjectID} value={app.ProjectID}>{app.ProjectName}</option>)}
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Select Application *</label>
+                        <select value={modalCatAppID} onChange={(e) => setModalCatAppID(e.target.value)} required style={{ width: '100%', padding: '0.55rem' }}>
+                          <option value="">-- Choose App --</option>
+                          {(applications || []).map(app => (
+                            <option key={app.ProjectID} value={app.ProjectID}>{app.ProjectName}</option>
+                          ))}
                         </select>
                       </div>
 
-                      <div className="form-group" style={{ marginBottom: '1rem' }}>
-                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Ticket Type</label>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Ticket Type *</label>
                         <select value={classificationTicketType} onChange={(e) => setClassificationTicketType(e.target.value)} required style={{ width: '100%', padding: '0.55rem', background: 'var(--bg-surface)', color: 'var(--text-primary)', border: '1px solid var(--border-color)', borderRadius: '4px' }}>
-                          <option value="">-- Select Ticket Type --</option>
+                          <option value="">-- Choose Ticket Type --</option>
                           <option value="Incident Request">Incident Request</option>
                           <option value="Service Request">Service Request</option>
                         </select>
                       </div>
+                    </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Category Name *</label>
-                          <input type="text" placeholder="e.g. Software" value={modalCatName} onChange={(e) => setModalCatName(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box' }} />
-                        </div>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Sub-Classification</label>
-                          <input type="text" placeholder="e.g. DB Access Denied" value={modalCatSubName} onChange={(e) => setModalCatSubName(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box' }} />
-                        </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Category Name *</label>
+                        <input type="text" placeholder="e.g. Software" value={modalCatName} onChange={(e) => setModalCatName(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box' }} />
                       </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: '0.35rem' }}>Sub-Classification *</label>
+                        <input type="text" placeholder="e.g. DB Access Denied" value={modalCatSubName} onChange={(e) => setModalCatSubName(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box' }} />
+                      </div>
+                    </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#10b981', marginBottom: '0.25rem' }}>Basic SLA (Mins) *</label>
-                          <input type="number" min="1" value={modalSlaBasic} onChange={(e) => setModalSlaBasic(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(22, 163, 74, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
-                        </div>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', marginBottom: '0.25rem' }}>Moderate SLA (Mins) *</label>
-                          <input type="number" min="1" value={modalSlaModerate} onChange={(e) => setModalSlaModerate(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(245, 158, 11, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
-                        </div>
-                        <div className="form-group" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#ef4444', marginBottom: '0.25rem' }}>Severe SLA (Mins) *</label>
-                          <input type="number" min="1" value={modalSlaSevere} onChange={(e) => setModalSlaSevere(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(239, 68, 68, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
-                        </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', background: 'var(--bg-app)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Basic SLA (Mins) *</label>
+                        <input type="number" min="1" value={modalSlaBasic} onChange={(e) => setModalSlaBasic(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(23, 161, 74, 0.69)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
                       </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Moderate SLA (Mins) *</label>
+                        <input type="number" min="1" value={modalSlaModerate} onChange={(e) => setModalSlaModerate(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(218, 149, 31, 0.85)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
+                      </div>
+                      <div className="form-group" style={{ marginBottom: 0 }}>
+                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Severe SLA (Mins) *</label>
+                        <input type="number" min="1" value={modalSlaSevere} onChange={(e) => setModalSlaSevere(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(230, 55, 55, 0.8)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
+                      </div>
+                    </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
-                        <button type="button" onClick={() => setShowAssetModal(false)} className="btn btn-secondary" style={{ padding: '0.55rem 1.25rem', fontSize: '0.85rem' }}>Cancel</button>
-                        <button type="submit" className="btn btn-primary" style={{ padding: '0.55rem 1.25rem', fontSize: '0.85rem' }}>Deploy  Specification</button>
-                      </div>
-                    </form>
-                  </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.75rem', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
+                      <button type="button" onClick={() => setShowAssetModal(false)} className="btn btn-secondary" style={{ padding: '0.55rem 1.25rem', fontSize: '0.85rem' }}>Cancel</button>
+                      <button type="submit" className="btn btn-primary" style={{ padding: '0.55rem 1.25rem', fontSize: '0.85rem' }}>Add Classification</button>
+                    </div>
+                  </form>
                 </div>
               )}
             </div>
@@ -3438,96 +3954,139 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* Ticket trace overlay dialog */}
-      {selectedAuditTicket && (
+      {/* Detail Audit Ticket Information Modal Dialog */}
+      {selectedAuditTicket && (isAdmin || curRoleLower === 'application support manager') && (
         <div className="audit-modal-backdrop" onClick={() => setSelectedAuditTicket(null)}>
-          <div className="audit-modal-body" onClick={(e) => e.stopPropagation()} style={{ width: '450px', padding: '1.5rem', borderRadius: '12px' }}>
-            {!selectedAuditTicket || !selectedAuditTicket.TicketID ? (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyCenter: 'center', height: '200px', gap: '0.5rem' }}>
-                <Clock className="animate-spin text-primary" size={24} />
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Loading ticket details trace...</span>
-              </div>
-            ) : (
+          <div className="audit-modal-body" onClick={(e) => e.stopPropagation()} style={{ width: '600px', maxWidth: '95vw', maxHeight: '85vh', overflowY: 'auto', padding: '2.5rem', borderRadius: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1.5rem' }}>
+              <span style={{ fontSize: '1.05rem', fontWeight: 700 }}>Ticket details #{selectedAuditTicket?.TicketID}</span>
+              <button onClick={() => setSelectedAuditTicket(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+
+            {selectedAuditTicket && (
               <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-                  <span style={{ fontSize: '0.875rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.3rem' }}><Ticket size={16} /> Ticket #{selectedAuditTicket?.TicketID} Detail Trace</span>
-                  <button onClick={() => setSelectedAuditTicket(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={16} /></button>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Raiser:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.RaisedByName} ({selectedAuditTicket?.RaisedByID})</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Ticket Type:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.TicketType || 'Service Request'}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Location / Unit:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.Unit || 'Headquarters'}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Department:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.Department || 'IT Support'}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Application:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.ApplicationTool}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Category Path:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.IssueCategory} / {selectedAuditTicket?.IssueSubCategory}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Assigned By:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.AssignedByName || 'Auto / Self'}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Start Time:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{formatTimestamp(selectedAuditTicket?.AssignedAt)}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Closed by:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.ClosedByName || 'Still Open'}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Close Time:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{formatTimestamp(selectedAuditTicket?.ClosedAt)}</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                  <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Paused Time:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.TotalPausedMinutes || 0} Minutes</span>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9', backgroundColor: 'rgba(99, 102, 241, 0.05)' }}>
-                  <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.8125rem', paddingLeft: '0.25rem' }}>Net Processing Time:</span>
-                  <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontFamily: 'monospace', fontWeight: 700, paddingRight: '0.25rem' }}>
-                    {/* 💡 Dynamically parse and format the backend value payload mapping */}
-                    {(() => {
-                      const netMins = selectedAuditTicket?.NetProcessingMinutes || 0;
-                      const hrs = Math.floor(netMins / 60);
-                      const mins = netMins % 60;
-                      return `${netMins} Minutes (${hrs}h ${mins}m)`;
-                    })()}
-                  </span>
-                </div>
-
-                {selectedAuditTicket?.ResolutionRemarks && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.5rem 0', borderBottom: '1px solid #f1f5f9' }}>
-                    <span style={{ fontWeight: 600, color: '#475569', fontSize: '0.8125rem' }}>Resolution Remarks:</span>
-                    <span style={{ color: '#0f172a', fontSize: '0.8125rem', fontStyle: 'italic', background: 'var(--bg-app)', padding: '0.5rem', borderRadius: '4px', whiteSpace: 'normal', wordBreak: 'break-word' }}>{selectedAuditTicket?.ResolutionRemarks}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Employee Name:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontWeight: 'bold' }}>{selectedAuditTicket?.RaisedByName}</span>
                   </div>
-                )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Ticket Type:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontWeight: 'bold' }}>{selectedAuditTicket?.TicketType || 'Request'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Unit / Location:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem' }}>{selectedAuditTicket?.Unit}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Department:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem' }}>{selectedAuditTicket?.Department}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Application Name:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem' }}>{selectedAuditTicket?.ApplicationTool}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Category:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem' }}>{selectedAuditTicket?.IssueCategory}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>SubCategory:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem' }}>{selectedAuditTicket?.IssueSubCategory}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Severity Level:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontWeight: 'bold' }}>{selectedAuditTicket?.Severity}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Current Active Phase / Status:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontWeight: 'bold' }}>{selectedAuditTicket?.Status}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>SLA Resolution Deadline:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{formatTimestamp(selectedAuditTicket?.SLA_ResolutionDeadline)}</span>
+                  </div>
+
+                  {selectedAuditTicket?.Status !== 'Closed' && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>SLA Countdown:</span>
+                      <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace', fontWeight: 'bold' }}>
+                        {(() => {
+                          const deadline = new Date(selectedAuditTicket?.SLA_ResolutionDeadline);
+                          const diffMs = deadline - currentTime;
+
+                          if (diffMs <= 0) {
+                            return 'BREACHED';
+                          } else {
+                            const hrs = Math.floor(diffMs / 3600000);
+                            const mins = Math.floor((diffMs % 3600000) / 60000);
+                            return `${hrs}h ${mins}m`;
+                          }
+                        })()}
+                      </span>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Assigned By:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.AssignedByName || 'Auto / Self'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Start Time:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{formatTimestamp(selectedAuditTicket?.AssignedAt)}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Closed By:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.ClosedByName || 'Still Open'}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Close Time:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{formatTimestamp(selectedAuditTicket?.ClosedAt)}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.4rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Paused Time:</span>
+                    <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace' }}>{selectedAuditTicket?.TotalPausedMinutes || 0} Minutes</span>
+                  </div>
+
+                  {selectedAuditTicket?.Status === 'Closed' && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0', borderBottom: '1px solid var(--border-color)', backgroundColor: 'rgba(99, 102, 241, 0.05)', borderRadius: '4px' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.8125rem', paddingLeft: '0.5rem' }}>Net Processing Time:</span>
+                      <span style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontFamily: 'monospace', fontWeight: 700, paddingRight: '0.5rem' }}>
+                        {(() => {
+                          const netMins = selectedAuditTicket?.NetProcessingMinutes || 0;
+                          const hrs = Math.floor(netMins / 60);
+                          const mins = netMins % 60;
+                          return `${netMins} Minutes (${hrs}h ${mins}m)`;
+                        })()}
+                      </span>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', padding: '0.5rem 0', borderBottom: '1px solid var(--border-color)' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Problem Description Text:</span>
+                    <div style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', background: 'var(--bg-app, #f8fafc)', border: '1px solid var(--border-color)', padding: '0.75rem', borderRadius: '6px', whiteSpace: 'normal', wordBreak: 'break-word', fontFamily: 'sans-serif', lineHeight: '1.4' }}>{selectedAuditTicket?.Description}</div>
+                  </div>
+
+                  {selectedAuditTicket?.ResolutionRemarks && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', padding: '0.5rem 0' }}>
+                      <span style={{ fontWeight: 600, color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>Resolution Remarks:</span>
+                      <div style={{ color: 'var(--text-primary)', fontSize: '0.8125rem', fontStyle: 'italic', background: 'var(--bg-app, #f8fafc)', border: '1px solid var(--border-color)', padding: '0.75rem', borderRadius: '6px', whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' }}>{selectedAuditTicket?.ResolutionRemarks}</div>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -3640,16 +4199,16 @@ export default function Dashboard({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#10b981', marginBottom: '0.25rem' }}>Basic SLA (Mins) *</label>
-                  <input type="number" min="1" value={editClassSlaBasic} onChange={(e) => setEditClassSlaBasic(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(22, 163, 74, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Basic SLA (Mins) *</label>
+                  <input type="number" min="1" value={editClassSlaBasic} onChange={(e) => setEditClassSlaBasic(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(23, 161, 74, 0.69)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b', marginBottom: '0.25rem' }}>Moderate SLA (Mins) *</label>
-                  <input type="number" min="1" value={editClassSlaModerate} onChange={(e) => setEditClassSlaModerate(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(245, 158, 11, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Moderate SLA (Mins) *</label>
+                  <input type="number" min="1" value={editClassSlaModerate} onChange={(e) => setEditClassSlaModerate(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(218, 149, 31, 0.85)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#ef4444', marginBottom: '0.25rem' }}>Severe SLA (Mins) *</label>
-                  <input type="number" min="1" value={editClassSlaSevere} onChange={(e) => setEditClassSlaSevere(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(239, 68, 68, 0.08)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
+                  <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.25rem' }}>Severe SLA (Mins) *</label>
+                  <input type="number" min="1" value={editClassSlaSevere} onChange={(e) => setEditClassSlaSevere(e.target.value)} required style={{ width: '100%', padding: '0.55rem', boxSizing: 'border-box', backgroundColor: 'rgba(230, 55, 55, 0.8)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }} />
                 </div>
               </div>
 
@@ -3751,7 +4310,7 @@ export default function Dashboard({
               <span style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem' }}><User size={18} /> Register New Employee Profile</span>
               <button onClick={() => setShowAddUserModal(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
             </div>
-            
+
             <form onSubmit={localHandleCreateUser} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                 <div className="form-group" style={{ marginBottom: 0 }}>
@@ -3835,35 +4394,7 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* Detailed side drawer panel */}
-      <div className={`drawer-overlay ${selectedTicket ? 'active' : ''}`} onClick={() => setSelectedTicket(null)}></div>
-      <div className={`drawer-panel ${selectedTicket ? 'active' : ''}`}>
-        {selectedTicket && (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #cbd5e1', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
-                <h3 style={{ margin: 0 }}>Ticket Details — #{selectedTicket.TicketID}</h3>
-                <X size={16} style={{ cursor: 'pointer' }} onClick={() => setSelectedTicket(null)} />
-              </div>
-              <p><strong>App Profile Node:</strong> {selectedTicket.ApplicationTool}</p>
-              <p><strong>Ticket Type:</strong> {selectedTicket.TicketType || 'Service Request'}</p>
-              <p><strong>Classification Matrix:</strong> {selectedTicket.IssueCategory} / {selectedTicket.IssueSubCategory}</p>
-              <p><strong>Current Active Phase:</strong> {selectedTicket.Status}</p>
-              <p><strong>SLA Resolution Limit:</strong> {formatTimestamp(selectedTicket.SLA_ResolutionDeadline)}</p>
-              <div style={{ marginTop: '1rem' }}>
-                <strong>Complete Issue Description:</strong>
-                <div style={{ background: '#f8fafc', padding: '0.75rem', border: '1px solid #cbd5e1', borderRadius: '4px', marginTop: '0.25rem', fontStyle: 'italic', fontSize: '0.82rem', whiteSpace: 'normal', wordBreak: 'break-word', color: '#334155' }}>
-                  {selectedTicket.Description}
-                </div>
-              </div>
-            </div>
-            <div style={{ fontSize: '0.75rem', color: '#475569', borderTop: '1px solid #cbd5e1', paddingTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <div><strong>Assigned By:</strong> {selectedTicket.AssignedByName || 'Self-Claimed / Unassigned'}</div>
-              <div><strong>Resolved By:</strong> {selectedTicket.ClosedByName || 'Still Pending Phase'}</div>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Side drawer panel consolidated into unified detail modal */}
 
     </div>
   );

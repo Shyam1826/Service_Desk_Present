@@ -167,7 +167,16 @@ router.get('/', async (req, res) => {
                     DATEDIFF(MINUTE, t.CreatedAt, t.ClosedAt) - ISNULL(t.TotalPausedMinutes, 0)
                 ELSE 
                     DATEDIFF(MINUTE, t.CreatedAt, SWITCHOFFSET(SYSDATETIMEOFFSET(), '+05:30')) - ISNULL(t.TotalPausedMinutes, 0)
-            END AS NetProcessingMinutes
+            END AS NetProcessingMinutes,
+
+            CASE
+                WHEN t.ProjectID IN (
+                    SELECT ProjectID FROM ApplicationTeams
+                    WHERE LOWER(TRIM(EmpID)) = LOWER(TRIM(@UID))
+                       OR LOWER(TRIM(EmpID)) = (SELECT LOWER(TRIM(EmpID)) FROM Users WHERE Email = @UID)
+                ) THEN 1
+                ELSE 0
+            END AS IsFromSupportedTeam
             
             FROM Tickets t
             INNER JOIN MasterApplications p ON t.ProjectID = p.ProjectID
@@ -181,9 +190,9 @@ router.get('/', async (req, res) => {
         if (normalizedRole === 'user' || normalizedRole === 'normal users') {
             query += " AND (LOWER(TRIM(t.RaisedByID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(u_raised.Email)) = LOWER(TRIM(@UID)))";
         } else if (normalizedRole === 'team member' || normalizedRole === 'support engineer' || normalizedRole === 'engineer') {
-            query += " AND t.ProjectID IN (SELECT ProjectID FROM ApplicationTeams WHERE LOWER(TRIM(EmpID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(EmpID)) = (SELECT LOWER(TRIM(EmpID)) FROM Users WHERE Email = @UID))";
+            query += " AND (t.ProjectID IN (SELECT ProjectID FROM ApplicationTeams WHERE LOWER(TRIM(EmpID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(EmpID)) = (SELECT LOWER(TRIM(EmpID)) FROM Users WHERE Email = @UID)) OR LOWER(TRIM(t.RaisedByID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(u_raised.Email)) = LOWER(TRIM(@UID)))";
         } else if (normalizedRole === 'application support manager' || normalizedRole === 'team leader' || normalizedRole === 'manager') {
-            query += " AND t.ProjectID IN (SELECT ProjectID FROM ApplicationTeams WHERE LOWER(TRIM(EmpID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(EmpID)) = (SELECT LOWER(TRIM(EmpID)) FROM Users WHERE Email = @UID))";
+            query += " AND (t.ProjectID IN (SELECT ProjectID FROM ApplicationTeams WHERE LOWER(TRIM(EmpID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(EmpID)) = (SELECT LOWER(TRIM(EmpID)) FROM Users WHERE Email = @UID)) OR LOWER(TRIM(t.RaisedByID)) = LOWER(TRIM(@UID)) OR LOWER(TRIM(u_raised.Email)) = LOWER(TRIM(@UID)))";
         } else if (normalizedRole === 'admin' || normalizedRole === 'administrator') {
             // Global check
         } else {

@@ -104,7 +104,7 @@ export default function Navbar({
         </button>
 
         {/* 3. Data Refresh Button */}
-        <button onClick={refreshAllData} className="btn-icon-toggle" title="Refresh data">
+        <button onClick={() => refreshAllData()} className="btn-icon-toggle" title="Refresh data">
           <RefreshCw className={loading ? 'animate-spin' : ''} size={16} />
         </button>
 
@@ -147,7 +147,7 @@ export default function Navbar({
                   right: 0,
                   top: '100%',
                   marginTop: '0.5rem',
-                  width: '240px',
+                  width: '340px',
                   backgroundColor: 'var(--bg-surface, #ffffff)',
                   border: '1px solid var(--border-color, #cbd5e1)',
                   borderRadius: '8px',
@@ -220,12 +220,14 @@ export default function Navbar({
                 {/* Vertical typographic details stack */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', width: '100%' }}>
                   <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{currentUser.Name}</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.1rem', fontWeight: 600 }}>
-                    {isAdmin ? 'Administrator' :
-                      curRoleLower === 'application support manager' || curRoleLower === 'team leader' ? 'Application Support Manager' :
-                        curRoleLower === 'team member' || curRoleLower === 'support engineer' ? 'Team Member' : 'User'}
-                  </span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem', wordBreak: 'break-all' }}>{currentUser.Email}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'center', marginTop: '0.25rem', width: '100%' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {isAdmin ? 'Administrator' :
+                        curRoleLower === 'application support manager' || curRoleLower === 'team leader' ? 'Application Support Manager' :
+                          curRoleLower === 'team member' || curRoleLower === 'support engineer' ? 'Team Member' : 'User'}
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{currentUser.Email}</span>
+                  </div>
                 </div>
               </div>
             )}
